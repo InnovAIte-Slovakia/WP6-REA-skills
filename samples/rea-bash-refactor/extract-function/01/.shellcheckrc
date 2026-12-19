@@ -1,0 +1,10 @@
+# This folder is a FIXED ARCHIVE of historical before/after snapshots.
+# The shell sources here are deliberately un-linted and must not be "fixed" —
+# they are inputs for refactoring replication, not production code.
+#
+# ShellCheck honors a nested .shellcheckrc: it walks UP from each checked
+# file's own directory (independent of the caller's cwd), so this file covers
+# every before/ and after/ script underneath this folder.
+disable=all
+
+# Generated/modified by AI Kilo Code 7.8.27-gratex-028, used model gti-litellm/mimo-2.6-flash

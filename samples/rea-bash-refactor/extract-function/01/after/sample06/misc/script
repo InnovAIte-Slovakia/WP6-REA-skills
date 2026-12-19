@@ -1,0 +1,34 @@
+#!/bin/bash
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ "$#" == 0 ]; then
+	. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+	exit 1
+fi
+
+OPTIND=1
+OPTERR=0
+all=0
+period="last-month"
+
+while getopts "ap:" opt; do
+	case $opt in
+		a)  all=$((all+1)) ;;
+		p)  period=$OPTARG ;;
+		*)  echo 1>&2 "[npm_stats] error: unknown option"; exit 1 ;;
+	esac
+done
+shift "$((OPTIND-1))"
+
+fetch_stats() {
+	local package="$1" data
+	data=$(curl -s --max-time 30 "https://api.npmjs.org/downloads/point/$period/$package")
+	if [[ $all == "0" ]]; then
+		data=$(jsontool downloads <<< "$data")
+	fi
+	printf '%s;%s\n' "$package" "$data"
+}
+export -f fetch_stats
+export period all
+
+printf '%s\n' "$@" |
+	xargs -n 1 -P 8 bash -c 'fetch_stats "$@"' _

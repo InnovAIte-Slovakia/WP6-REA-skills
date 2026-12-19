@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+
+require("byline")(process.stdin).on("data", function(line) {
+   
+   
+   process.stdout.write(line+"\t"+line.length+"\n");
+})

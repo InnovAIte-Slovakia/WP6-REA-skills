@@ -1,0 +1,33 @@
+#!/bin/bash
+
+if [ "$1" == "-h" -o  "$1" == "--help" ]
+then
+	. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1; exit 1;
+	exit 1
+fi
+current_topo=$(git ls-files "*environments.topo.*")
+
+if [ ! -z $current_topo ]
+then
+	cat $current_topo
+	echo ""
+else
+	echo "#no topo found in current folder, searchng other project repos" 1>&2
+	for r in $(list_repos)
+	do
+		pushd $(cut -d"=" -f2 <<< $r) >/dev/null && \
+		(
+			current_topo=$(git ls-files "*environments.topo.*");
+			if [ ! -z $current_topo ]
+			then
+				cat $current_topo;
+				echo ""
+				popd > /dev/null
+				exit 0;
+			else
+				popd > /dev/null
+			fi
+		)
+	done
+	exit 1
+fi

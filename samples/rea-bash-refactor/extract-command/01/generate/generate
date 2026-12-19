@@ -1,0 +1,92 @@
+#! /bin/bash
+##
+## generate — regenerate the after_agent_*_skills_* folders for the bash
+## extract-command sample (profile A, LLM in the loop, see
+## samples/README.md).
+##
+## Operation: extract the _resolve_type fragment of ../before/query-calls-resolve
+## into a standalone `resolve-type` executable and rewire the caller to use it
+## (rea-bash-refactor extract-command).
+##
+## Each variant deletes and recreates its own after_* folder, feeds the prompt
+## to `kilo run` (agent rea = skill on / agent code = skill off), and logs the
+## transcript to generate/logs/ (gitignored via `*.log`).
+##
+## NOTE: `resolve-type` is the legit extra output of the extract operation (the
+## extracted standalone script), so every after_* folder intentionally contains
+## it in addition to every ../before/ file.
+##
+## Run: bash generate. Validate: cd samples && npm test -- --grep extract-command
+## Requires: kilo, git
+##
+
+c="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+REA_ROOT="$(git -C "$c" rev-parse --show-toplevel 2>/dev/null)" || REA_ROOT=""
+decolorize() { stdbuf -oL sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g"; }
+d=$(date -u +"%Y-%m-%dT%H-%M-%SZ")
+
+# Repo-root-relative sample path (for isolation globs / portability, 8.7).
+SAMPLE_DIR="${c#"$REA_ROOT"/}"
+SAMPLE_DIR="${SAMPLE_DIR%/generate}"
+
+# Isolation: deny reading other after_*/test/generate so each model answers
+# independently (no peeking at other variants' results).
+# $1 = "rea" or "code"
+isolate() {
+  local agent="$1"
+  if [[ "$agent" == "rea" ]]; then
+    printf '{"agent":{"rea":{"permission":{"read":{"%s/after_*/**":"deny","%s/test/**":"deny","%s/generate/**":"deny",".rea-memory/**":"deny"},"edit":{".rea-memory/**":"deny"}}}}}' \
+      "$SAMPLE_DIR" "$SAMPLE_DIR" "$SAMPLE_DIR"
+  else
+    printf '{"agent":{"code":{"permission":{"skill":"deny","read":{"%s/after_*/**":"deny","%s/test/**":"deny","%s/generate/**":"deny",".kilo/skills/**":"deny",".rea-memory/**":"deny"}}}}}' \
+      "$SAMPLE_DIR" "$SAMPLE_DIR" "$SAMPLE_DIR"
+  fi
+}
+
+run_variant() {
+    local agent="$1" model_token="$2" model_id="$3"
+    local skill="on"; [[ "$agent" == "code" ]] && skill="off"
+    local v="after_agent_${agent}_model_${model_token}_skills_${skill}"
+    rm -rf "$c/../$v"; mkdir -p "$c/../$v"
+
+    cat <<PROMPT | \
+        KILO_CONFIG_CONTENT="$(isolate "$agent")" \
+        kilo run --agent "$agent" --model "gti-litellm/$model_id" \
+        2>&1 | decolorize | tee "$c/logs/$v.$d.log"
+rea-bash-refactor extract-command (load tool),
+you can read only this file and skill files,
+no other files in the project context
+
+$SAMPLE_DIR/before/query-calls-resolve
+\`\`\`
+xargs -0 -n 50 \
+    bash -c '_resolve_type "$@"' _ |\
+\`\`\`
+save results of refactoring into folder:
+$SAMPLE_DIR/${v}/
+PROMPT
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    mkdir -p "$c/logs"
+
+    # Run all LLM variants in parallel (convention samples/README.md
+    # 8.2): one background job per arm, each logging to its own file; the
+    # pid-based wait reports dead arms (a bare `wait` is forbidden — it hides
+    # them). Comment a line out to skip.
+    ( run_variant rea minimax minimax-m2.5 ) & p1=$!
+    ( run_variant code minimax minimax-m2.5 ) & p2=$!
+    ( run_variant rea deepseek-v4.1-flash deepseek-v4.1-flash ) & p3=$!
+    ( run_variant code deepseek-v4.1-flash deepseek-v4.1-flash ) & p4=$!
+    ( run_variant rea glm glm-5.3-flash ) & p5=$!
+    ( run_variant code glm glm-5.3-flash ) & p6=$!
+
+    wait "$p1" || echo "ARM FAILED: rea minimax"
+    wait "$p2" || echo "ARM FAILED: code minimax"
+    wait "$p3" || echo "ARM FAILED: rea deepseek-v4.1-flash"
+    wait "$p4" || echo "ARM FAILED: code deepseek-v4.1-flash"
+    wait "$p5" || echo "ARM FAILED: rea glm"
+    wait "$p6" || echo "ARM FAILED: code glm"
+
+    echo "done: all LLM variants finished (see generate/logs/)"
+fi

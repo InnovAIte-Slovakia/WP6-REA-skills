@@ -1,0 +1,5 @@
+{"kind": "inline_link", "line": 3, "col": 20, "endLine": 3, "endCol": 38, "byteOffset": {"start": 35, "end": 53}, "raw": "[alpha](a.md \"ti\")", "label": "alpha", "url": "a.md", "title": "ti", "file": "14-byte-offsets.md"}
+{"kind": "inline_link", "line": 5, "col": 42, "endLine": 5, "endCol": 54, "byteOffset": {"start": 113, "end": 125}, "raw": "[beta](b.md)", "label": "beta", "url": "b.md", "title": "", "file": "14-byte-offsets.md"}
+{"kind": "inline_link", "line": 7, "col": 11, "endLine": 7, "endCol": 24, "byteOffset": {"start": 143, "end": 156}, "raw": "[gamma](g.md)", "label": "gamma", "url": "g.md", "title": "", "file": "14-byte-offsets.md"}
+{"kind": "image", "line": 9, "col": 1, "endLine": 9, "endCol": 24, "byteOffset": {"start": 163, "end": 186}, "raw": "![standalone](solo.png)", "label": "standalone", "url": "solo.png", "title": "", "file": "14-byte-offsets.md"}
+{"kind": "full_reference_link", "line": 13, "col": 16, "endLine": 13, "endCol": 24, "byteOffset": {"start": 242, "end": 250}, "raw": "[rr][rr]", "label": "rr", "url": "r.md", "title": "RT", "file": "14-byte-offsets.md"}

@@ -1,0 +1,106 @@
+#!/bin/bash
+
+## resolve-lines-to-json — Convert resolve-type output lines into JSON records.
+## Reads one stdin line per command from resolve-type and emits one JSON object per
+## line with type, name, file, dir, realpath and system fields (home anonymized to ~).
+##
+## Usage:
+##     resolve-type <names...> | resolve-lines-to-json
+##
+## Samples:
+##
+##     # Resolve a single found command
+##     printf '%s\n' '/usr/bin/bash is /usr/bin/bash' | resolve-lines-to-json
+##
+##     # Non-existent commands are reported with type="unknown"
+##     printf '%s\n' 'no-such-cmd: not found' | resolve-lines-to-json
+##
+## Input format (one line per command, as emitted by resolve-type):
+##   <path> is <path>          # found executable (symlinks are reported as cmd-link)
+##   <name>: not found         # unknown command
+##   <name> is a shell builtin
+##   <name> is a shell keyword
+##   <name> is a function
+##
+## Output JSON structure for each resolved command:
+##   {
+##     "type": "cmd" | "cmd-link" | "a shell builtin" | "a shell keyword" | "function" | "unknown",
+##     "name": "command-name",              // Basename of the command (e.g., "bash", "ls")
+##     "file": "~/path/to/command" | "/usr/bin/cmd" | "",  // File path; ~ (home-relative), /absolute, or empty for builtins
+##     "dir": "~/path/to" | "/usr/bin" | "",               // Directory; same pattern as file
+##     "realpath": "~/path/to/command" | "/usr/bin/cmd" | "", // Resolved path (symlinks expanded); same pattern
+##     "system": true | false                              // true if realpath does not start with $HOME
+##   }
+##
+## Related tools:
+##   resolve-type      - Resolve command names to file paths and types
+##   query-calls-resolve - End-to-end resolution of command calls to JSON
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ -t 0 ]
+then 
+    . _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+    exit 1
+fi
+
+readline-js '
+    //return this;
+    const [name,file]=this.split(" is "); 
+    const {HOME}=process.env;
+    let n,t,f,d,rp,s;
+    if(this.endsWith(": not found")){
+        t="unknown";
+        n=this.split(":")[3].trim();
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a shell builtin")) {
+        t="a shell builtin";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a shell keyword")) {
+        t="a shell keyword";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a function")) {
+        t="function";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else {
+        t="cmd";
+        n=name.split("/").pop();
+        f=ctx.path.resolve(file);
+        d=ctx.path.dirname(f);
+        rp=ctx.fs.realpathSync(f)
+        if(f!==rp) t+="-link"
+
+        const re=new RegExp(`^${HOME}/`);
+        f=f.replace(re,"~/");
+        d=d.replace(re,"~/");
+        rp=rp.replace(re,"~/");
+        s=rp.startsWith("/");    
+    }
+    
+
+    return JSON.stringify({
+        type:t,
+        name:n,
+        file:f,
+        dir:d,
+        realpath:rp,
+        system:s
+    })    
+' path:path fs:fs 

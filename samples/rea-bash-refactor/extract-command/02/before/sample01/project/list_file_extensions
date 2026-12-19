@@ -1,0 +1,14 @@
+#!/bin/bash
+
+git ls-files \
+    | perl -pe "s;.*\/;;g" \
+    | awk -F . -v sw=$1 '{
+	if(sw == "--first"){
+		extension = $0;
+		gsub("^[A-Za-z0-9 _-]*\\.","",extension);
+		print extension;
+	} else {
+		print $NF;
+	}
+}' \
+    | sort | uniq -c | sort -nr

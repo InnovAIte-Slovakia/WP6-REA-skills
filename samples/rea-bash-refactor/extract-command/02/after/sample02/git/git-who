@@ -1,0 +1,23 @@
+#!/bin/bash
+
+function git_who() {
+    echo " "
+    echo "------------------ # FILE -------------------"
+    echo "$f"
+    echo "------------------ # OF COMMITS -------------------"
+    echo "" \
+        && git log --follow --format="%aE" -- $1 | sort | uniq -ic | sort -nr
+    echo ""
+    echo "------------------ # OF LINES OF CODE -------------"
+    echo ""
+    git blame -w --line-porcelain -- $1 | sed -n "s/^author-mail //p" | sed "s/<//;s/>//" \
+        | sort | uniq -ic | sort -nr \
+        && echo ""
+    echo "------------------ LAST 10 AUTHORS ----------------"
+    echo ""
+    git log --follow --format="%an, %ar: %h" --no-merges -10 -- $1
+}
+
+for f in "$@"; do
+    git_who "$f"
+done

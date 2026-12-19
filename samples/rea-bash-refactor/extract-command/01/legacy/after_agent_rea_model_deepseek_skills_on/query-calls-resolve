@@ -1,0 +1,82 @@
+#!/bin/bash
+
+## Short purpose of the script
+## Resolves command names to their file paths and types, anonymizing home directory paths
+## Version: 2.1
+## Non-existent commands are output with type="unknown"; shell functions are handled separately
+##
+## Usage:
+##     cat input.json | query-calls-resolve
+##
+## Samples:
+##
+##     # Resolve all commands called by files in the project
+##     # Input: JSON objects with _calls array (command names)
+##     # Output: Resolved command info with type, name, and file paths (home dir anonymized)
+##     query-calls '/.*/' | query-calls-resolve
+##
+##     # Resolve commands from non-generated files only
+##     # Filters out files containing "generated" in their detectors
+##     # Useful for analyzing only hand-written code
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve
+##
+##     # Extract type, name, and path for non-system commands
+##     # Filters out system commands (system=false) to focus on project-local scripts/tools
+##     # -gc '!this.system' = filter where system is false
+##     # -a type name realpath = output only these fields
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve |\
+##       jsontool -gc '!this.system' -a type name realpath
+## 
+##     # List all unique system commands used in the project
+##     # Filters for system commands (system=true) and extracts unique names
+##     # Useful for dependency auditing and security analysis
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve |\
+##       jsontool -gc 'this.system' -a name | sort -u
+##
+##     # only bash , because some ms dos file may produce nonsence calls (in progress)
+## 
+##     query-calls '/.*/' -c 'this.detectors.some(d=>d.includes("shell"))' 
+##     
+## Output JSON structure for each resolved command:
+##   {
+##     "type": "cmd" | "cmd-link" | "a shell builtin" | "a shell keyword" | "function" | "unknown",
+##     // cmd=executable, cmd-link=symlink, builtin=shell builtin, keyword=shell keyword (if/then/else),
+##     // function=bash function, unknown=command not found
+##     "name": "command-name",              // Basename of the command (e.g., "bash", "ls")
+##     "file": "~/path/to/command" | "/usr/bin/cmd" | "",  // File path; ~ (home-relative), /absolute, or empty for builtins
+##     "dir": "~/path/to" | "/usr/bin" | "",               // Directory; same pattern as file
+##     "realpath": "~/path/to/command" | "/usr/bin/cmd" | "", // Resolved path (symlinks expanded); same pattern
+##     "system": true | false                              // true if realpath does not start with $HOME
+##   }
+##
+## Path Value Examples:
+##   - ~/my-dir/path/to/file     : Path under user's home directory (anonymized)
+##   - /usr/bin/bash               : Absolute system path
+##   - ""                          : Empty string for shell builtins, keywords, and functions (e.g., echo, cd, if, myfunc)
+##
+## Notes:
+##   - Duplicate names: Symlinks to different targets with the same name will produce duplicate entries.
+##     Use 'type:cmd-link' filter to find symlinks, then sort -u on realpath for unique targets.
+##   - Path Anonymization: All paths starting with $HOME are converted to use ~ prefix.
+##     This means realpath may not be an absolute path for home-directory-resolved commands.
+##   - Shell functions: Only exported functions (declared with 'export -f') are detected as "function".
+##     Non-exported functions will be reported as "unknown".
+##   - Shell keywords: Keywords like "if", "then", "else", "for" are detected as "a shell keyword".
+##
+## Related tools:
+##   query-calls        - Find files that call specific commands
+##   jsontool           - Query and transform JSON data
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ -t 0 ]
+then 
+    . _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+    exit 1
+fi
+export LC_ALL=C
+export LANG=C
+
+jsontool -a _calls | jsontool -ga |\
+sort -u |\
+./resolve-type |\
+./resolve-lines-to-json
+

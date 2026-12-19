@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+
+
+var drequire=require("drequire")();
+var readline = require("readline");
+var jwt = drequire("gjax/jwt");
+
+var dataStream=process.stdin;
+readline.createInterface({ input: dataStream, crlfDelay: Infinity }).on("line", function(line) {
+    if (line.length === 0) return; 
+    console.log(JSON.stringify(jwt.parse(line+""), null, " "));
+});
+
+

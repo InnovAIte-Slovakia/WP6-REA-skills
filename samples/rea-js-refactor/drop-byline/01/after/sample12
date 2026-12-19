@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' || (process.stdin.isTTY && process.argv.length === 2)) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+const slugify = require('transliteration').slugify;
+
+const [, , argText] = process.argv;
+
+let inputStream;
+if (!argText) {
+	inputStream = process.stdin;
+} else {
+	const Readable = require('stream').Readable;
+	inputStream = Readable.from(argText);
+}
+
+require('readline')
+	.createInterface({ input: inputStream, crlfDelay: Infinity })
+	.on('line', function (line) {
+		if (line.length === 0) return; 
+		console.log(slugify(line + ''));
+	});

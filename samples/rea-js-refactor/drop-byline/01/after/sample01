@@ -1,0 +1,34 @@
+#!/usr/bin/env node
+
+
+
+
+var readline = require("readline");
+
+var args = process.argv.slice(2);
+var object,method,api = args[0].split(".");
+if(api.length==1){
+	object=global;
+	method=api[0];
+}
+else if(api.length==2){
+	var drequire=require("drequire")();
+	object={
+		Uri:drequire("gjax/uri/Uri"), 
+		uri:drequire("gjax/uri")  
+	}[api[0]];
+	method=api[1];
+}
+else {
+	process.exit(1);
+}
+var dataStream=process.stdin;
+readline.createInterface({ input: dataStream, crlfDelay: Infinity }).on("line", function(line) {
+    if (line.length === 0) return; 
+    var args=(line+"").split("\t");
+    var result=object[method].apply(null,args);
+    typeof result==="string" || (result = JSON.stringify(result));
+    console.log(result);
+});
+
+

@@ -1,0 +1,56 @@
+#!/bin/bash
+
+## Short purpose of the script
+## Resolves command names to their file paths and types, anonymizing home directory paths
+## Version: 2.1
+## Non-existent commands are output with type="unknown"; shell functions are handled separately
+##
+## Usage:
+##     cat input.json | query-calls-resolve
+##
+## Samples:
+##
+##     # Resolve all commands called by files in the project
+##     # Input: JSON objects with _calls array (command names)
+##     # Output: Resolved command info with type, name, and file paths (home dir anonymized)
+##     query-calls '/.*/' | query-calls-resolve
+##
+##     # Resolve commands from non-generated files only
+##     # Filters out files containing "generated" in their detectors
+##     # Useful for analyzing only hand-written code
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve
+##
+##     # Extract type, name, and path for non-system commands
+##     # Filters out system commands (system=false) to focus on project-local scripts/tools
+##     # -gc '!this.system' = filter where system is false
+##     # -a type name realpath = output only these fields
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve |\
+##       jsontool -gc '!this.system' -a type name realpath
+## 
+##     # List all unique system commands used in the project
+##     # Filters for system commands (system=true) and extracts unique names
+##     # Useful for dependency auditing and security analysis
+##     query-calls '/.*/' -c '!this.detectors.some(d=>d.includes("generated"))' | query-calls-resolve |\
+##       jsontool -gc 'this.system' -a name | sort -u
+##
+##     # only bash , because some ms dos file may produce nonsence calls (in progress)
+## 
+##     query-calls '/.*/' -c 'this.detectors.some(d=>d.includes("shell"))' 
+##     
+## Related tools:
+##   query-calls        - Find files that call specific commands
+##   jsontool           - Query and transform JSON data
+##   resolve-json       - Convert resolved command lines into JSON records
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ -t 0 ]
+then 
+    . _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+    exit 1
+fi
+export LC_ALL=C
+export LANG=C
+
+jsontool -a _calls | jsontool -ga |\
+sort -u |\
+./resolve-type |\
+./resolve-json

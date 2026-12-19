@@ -1,0 +1,5 @@
+{"kind":"image","line":5,"col":1,"endLine":5,"endCol":27,"byteOffset":{"start":57,"end":83},"raw":"![solo-mid](missing-a.png)","label":"solo-mid","url":"missing-a.png","title":"","file":"11-images-by-position.md"}
+{"kind":"image","line":9,"col":1,"endLine":9,"endCol":33,"byteOffset":{"start":106,"end":138},"raw":"![solo-then-text](missing-b.png)","label":"solo-then-text","url":"missing-b.png","title":"","file":"11-images-by-position.md"}
+{"kind":"image","line":15,"col":1,"endLine":15,"endCol":35,"byteOffset":{"start":185,"end":219},"raw":"![titled](missing-c.png \"a title\")","label":"titled","url":"missing-c.png","title":"a title","file":"11-images-by-position.md"}
+{"kind":"image","line":19,"col":8,"endLine":19,"endCol":33,"byteOffset":{"start":245,"end":270},"raw":"![midline](missing-d.png)","label":"midline","url":"missing-d.png","title":"","file":"11-images-by-position.md"}
+{"kind":"image","line":23,"col":1,"endLine":23,"endCol":15,"byteOffset":{"start":295,"end":309},"raw":"![refimg][ref]","label":"refimg","url":"missing-e.png","title":"","file":"11-images-by-position.md"}

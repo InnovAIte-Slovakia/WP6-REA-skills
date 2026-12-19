@@ -1,0 +1,11 @@
+#!/bin/bash
+
+function _resolve_type() {
+    for c in "$@"; do
+        # We redirect stderr to stdout so "not found" becomes part of the string
+        builtin type -a -- "$c" 2>&1 | head -n1
+    done
+}
+export -f _resolve_type
+
+tr "\n" "\0" | xargs -0 -n 50 bash -c '_resolve_type "$@"' _

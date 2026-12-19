@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' || process.argv.length !== 5) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+const printf = require("printf");
+
+const progArgs = process.argv.slice(2); 
+
+const delimiter = progArgs[0];
+const numOfColumns = progArgs[1];
+const template = progArgs[2]; 
+
+require('readline')
+	.createInterface({ input: process.stdin, crlfDelay: Infinity })
+	.on('line', function(line) {
+	if (line.length) {
+		const columns = splitN(line + "", delimiter, numOfColumns);
+		
+		console.log(printf.apply(null, [ 
+			template
+		].concat(columns)));
+	} else {
+		
+	}
+});
+
+function splitN(str, delimiter, n) {
+	const a = str.split(delimiter);
+	if (a.length > n)
+		a[n] = a.splice(n).join(delimiter);
+	return a;
+}

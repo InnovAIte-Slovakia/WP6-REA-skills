@@ -1,0 +1,13 @@
+#!/bin/bash
+
+if [ "$#" == 0 ]
+then
+	. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+	exit 1
+fi
+
+[ -f ~/.api_creds ] && credentials="--header X-Credential:$(cat ~/.api_creds)"
+[ -z "$credentials" -a ! -z "$AUTH_CONTEXT" ] && credentials="--header X-Credential:$AUTH_CONTEXT"
+
+current="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+curl --header 'Content-Type: application/json' --cacert "$current/curl-ca-bundle.crt" $credentials "$@"

@@ -1,0 +1,21 @@
+{
+  "name": "rea-samples",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "mocha \"**/test/spec.js\" --recursive --reporter list"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "glob": "^14.0.4",
+    "mocha": "12.0.3"
+  },
+  "overrides": {
+    "glob": "^14.0.4",
+    "minimatch": "^11.0.5"
+  }
+}

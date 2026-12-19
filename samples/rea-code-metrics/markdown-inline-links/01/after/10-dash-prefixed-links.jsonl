@@ -1,0 +1,3 @@
+{"kind": "inline_link", "line": 7, "col": 3, "endLine": 7, "endCol": 31, "byteOffset": {"start": 260, "end": 288}, "raw": "[D2](https://example.com/d2)", "label": "D2", "url": "https://example.com/d2", "title": "", "file": "10-dash-prefixed-links.md"}
+{"kind": "inline_link", "line": 8, "col": 2, "endLine": 8, "endCol": 30, "byteOffset": {"start": 290, "end": 318}, "raw": "[D1](https://example.com/d1)", "label": "D1", "url": "https://example.com/d1", "title": "", "file": "10-dash-prefixed-links.md"}
+{"kind": "inline_link", "line": 9, "col": 2, "endLine": 9, "endCol": 30, "byteOffset": {"start": 320, "end": 348}, "raw": "[D3](https://example.com/d3)", "label": "D3", "url": "https://example.com/d3", "title": "", "file": "10-dash-prefixed-links.md"}

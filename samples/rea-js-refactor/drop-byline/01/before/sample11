@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+
+var drequire=require("drequire")();
+var byline = require("byline");
+var jwt = drequire("gjax/jwt");
+
+var dataStream=process.stdin;
+byline(dataStream).on("data", function(line) {
+    console.log(JSON.stringify(jwt.parse(line+""), null, " "));
+});
+
+

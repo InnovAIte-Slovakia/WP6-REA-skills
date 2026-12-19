@@ -1,0 +1,367 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2155
+# shellcheck disable=SC1091
+
+set -o pipefail
+
+c="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+export SUITE_DIR="$(cd "$c/.." && pwd -P)"
+
+dd() { local t=${EPOCHREALTIME}; TZ=UTC printf '%(%Y-%m-%dT%H-%M-%S)T.%.3sZ' "${t%%[.,]*}" "${t##*[.,]}"; }
+DD="$(dd)"
+decolorize() { stdbuf -oL sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g"; }
+
+export KILO_NO_DAEMON=1
+export KILO_DISABLE_PROJECT_CONFIG=1
+export KILO_DB="$c/logs/kilo.db"
+export KILO_CONFIG_DIR="$SUITE_DIR/.kilo"
+
+source "$c/proxy.sh"
+
+PROXY=0
+for arg in "$@"; do
+    [[ "$arg" == "--proxy" ]] && PROXY=1
+done
+
+if [[ "$PROXY" == "1" ]]; then
+    mitm_proxy || exit 1
+fi
+
+
+function after_5to6_codemod()
+{
+    rm -rf "${SUITE_DIR:?}/after_5to6_codemod"
+    mkdir -p "${SUITE_DIR:?}/after_5to6_codemod"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_5to6_codemod/"
+
+    npx -y jscodeshift \
+        -t "$c/node_modules/5to6-codemod/transforms/let.js" \
+        "${SUITE_DIR:?}/after_5to6_codemod"
+}
+
+function after_lebab()
+{
+    rm -rf "${SUITE_DIR:?}/after_lebab"
+    mkdir -p "${SUITE_DIR:?}/after_lebab"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_lebab/"
+
+    for f in "${SUITE_DIR:?}/after_lebab"/*; do
+        if [ -f "$f" ]; then
+            npx -y lebab@3.2.9 --transform let --replace "$f"
+        fi
+    done
+}
+
+function after_openrewrite()
+{
+    rm -rf "${SUITE_DIR:?}/after_openrewrite"
+    mkdir -p "${SUITE_DIR:?}/after_openrewrite"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_openrewrite/"
+    cp "$c/pom.xml" "${SUITE_DIR:?}/after_openrewrite/"
+
+    mvn -U org.openrewrite.maven:rewrite-maven-plugin:run \
+        -f "${SUITE_DIR:?}/after_openrewrite/pom.xml" \
+        -Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-codemods:0.27.0 \
+        -Drewrite.activeRecipes=org.openrewrite.codemods.ecmascript.5to6.varToLet \
+        -DskipMavenParsing=true
+
+    rm "${SUITE_DIR:?}/after_openrewrite/pom.xml"
+}
+
+function after_agent_code_model_qwen3_8_flash_next_skills_off() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_off"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_off"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_off/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_qwen3_8_flash_next_skills_off folder.
+        Refactor all JS files, try to get rid of obsolete var and replace with let or const.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "agent":{
+            "code":{
+                "permission":{
+                    "*":"deny",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_off/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_off/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_qwen3_8_flash_next_skills_off" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/qwen3.8-flash-next"
+}
+
+function after_agent_code_model_glm_5_3_skills_off() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_glm_5_3_skills_off"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_glm_5_3_skills_off"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_glm_5_3_skills_off/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_glm_5_3_skills_off folder.
+        Refactor all JS files, try to get rid of obsolete var and replace with let or const.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "agent":{
+            "code":{
+                "permission":{
+                    "*":"deny",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_glm_5_3_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_glm_5_3_skills_off/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_glm_5_3_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_glm_5_3_skills_off/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_glm_5_3_skills_off" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/glm-5.3"
+}
+
+function after_agent_code_model_sonnet_5_5_skills_off() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_sonnet_5_5_skills_off folder.
+        Refactor all JS files, try to get rid of obsolete var and replace with let or const.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "agent":{
+            "code":{
+                "permission":{
+                    "*":"deny",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_sonnet_5_5_skills_off" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/google/claude-sonnet-5-5"
+}
+
+function after_agent_code_model_sonnet_5_5_skills_off_no_reorder() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_sonnet_5_5_skills_off_no_reorder folder.
+        Refactor all JS files, try to get rid of obsolete var and replace with let or const.
+        You are not allowed to reorder code; only a change of declarations is allowed. You may keep some var when it is not possible to replace.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "agent":{
+            "code":{
+                "permission":{
+                    "*":"deny",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_sonnet_5_5_skills_off_no_reorder" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/google/claude-sonnet-5-5"
+}
+
+function after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2 folder.
+        Refactor every JavaScript file: change each var declaration keyword to const when that binding is never reassigned, otherwise let.
+        You are not allowed to reorder code or move declarations; only the declaration keyword may change.
+        Keep a var only when changing that same binding's keyword would make an existing read of it happen before initialization (temporal dead zone).
+        A var is not required just because its initializer reads another hoisted var; convert it when its own binding is not read before initialization.
+        Do not leave a var that is safe to convert.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "agent":{
+            "code":{
+                "permission":{
+                    "*":"deny",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/google/claude-sonnet-5-5"
+}
+
+function after_agent_code_model_qwen3_8_flash_next_skills_on() {
+
+    rm -rf "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_on"
+    mkdir "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_on"
+
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/after_agent_code_model_qwen3_8_flash_next_skills_on/"
+
+    local PROMPT="Task: #$(dd):
+        Read all files in  ./after_agent_code_model_qwen3_8_flash_next_skills_on folder.
+        Refactor all JS files, try to get rid of obsolete var and replace with let or const.
+        Use skills.
+    "
+    local -x KILO_CONFIG_CONTENT='{
+        "permission":{
+            "*":"deny"
+        },
+        "agent":{
+            "code":{
+                "permission":{
+                    "skill":{
+                        "*":"allow"
+                    },
+                    "bash":"allow",
+                    "read":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_on":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_on/**":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/.kilo/skills":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/.kilo/skills/**":"allow"
+                    },
+                    "edit":{
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_on":"allow",
+                        "samples/rea-js-refactor/es6-var-let-const/01/after_agent_code_model_qwen3_8_flash_next_skills_on/**":"allow"
+                    }
+                }
+            }
+        }
+    }'
+    kilo config check || return 1;
+
+    {
+        echo "$PROMPT"
+    } | kilo run \
+        --dir "$SUITE_DIR" \
+        --title "$DD.after_agent_code_model_qwen3_8_flash_next_skills_on" \
+        --auto \
+        --agent code \
+        --model "gti-litellm/qwen3.8-flash-next"
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+
+   
+    # optional remove logs and db
+    rm -rf "$c/logs"; mkdir -p "$c/logs"
+
+    if [[ ! -f "$KILO_DB" ]]; then
+        # needed preflight
+        echo "preflight" | kilo run --auto --agent code --model "gti-litellm/qwen3.8-flash-next" \
+            --dir "$SUITE_DIR" --title "$DD.preflight" >/dev/null 2>&1 \
+            || echo "WARNING: preflight failed"
+        sqlite3 "$KILO_DB" "PRAGMA foreign_keys=ON; delete from session where title='$DD.preflight';" 2>/dev/null || true
+    fi
+
+     # optional open code to see logs (refresh window)
+    # code "$SUITE_DIR"
+
+    ( after_5to6_codemod 2>&1 | decolorize | tee "$c/logs/$DD.after_5to6_codemod.log" ) & p1=$!
+    ( after_lebab 2>&1 | decolorize | tee "$c/logs/$DD.after_lebab.log" ) & p2=$!
+    ( after_openrewrite 2>&1 | decolorize | tee "$c/logs/$DD.after_openrewrite.log" ) & p3=$!
+    ( after_agent_code_model_qwen3_8_flash_next_skills_on 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_qwen3_8_flash_next_skills_on.log" ) & p4=$!
+    ( after_agent_code_model_qwen3_8_flash_next_skills_off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_qwen3_8_flash_next_skills_off.log" ) & p5=$!
+
+    ( after_agent_code_model_glm_5_3_skills_off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_glm_5_3_skills_off.log" ) & p6=$!
+    ( after_agent_code_model_sonnet_5_5_skills_off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_sonnet_5_5_skills_off.log" ) & p7=$!
+    ( after_agent_code_model_sonnet_5_5_skills_off_no_reorder 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_sonnet_5_5_skills_off_no_reorder.log" ) & p8=$!
+    ( after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2.log" ) & p9=$!
+
+    wait "$p1" || echo "ARM FAILED: after_5to6_codemod"
+    wait "$p2" || echo "ARM FAILED: after_lebab"
+    wait "$p3" || echo "ARM FAILED: after_openrewrite"
+    wait "$p4" || echo "ARM FAILED: after_agent_code_model_qwen3_8_flash_next_skills_on"
+    wait "$p5" || echo "ARM FAILED: after_agent_code_model_qwen3_8_flash_next_skills_off"
+    wait "$p6" || echo "ARM FAILED: after_agent_code_model_glm_5_3_skills_off"
+    wait "$p7" || echo "ARM FAILED: after_agent_code_model_sonnet_5_5_skills_off"
+    wait "$p8" || echo "ARM FAILED: after_agent_code_model_sonnet_5_5_skills_off_no_reorder"
+    wait "$p9" || echo "ARM FAILED: after_agent_code_model_sonnet_5_5_skills_off_no_reorder_v2"
+
+fi
+

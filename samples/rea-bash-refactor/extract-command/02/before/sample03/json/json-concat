@@ -1,0 +1,51 @@
+#!/bin/bash
+
+json_concat_arr() {
+
+    echo "["
+    xs-sed -s '$s/$/\n,/' "$@" \
+        | xs-sed '$d'
+    echo "]"
+}
+json_concat_obj() {
+
+    xs-sed -s '$s/$/\n/' "$@"
+}
+json_concat_files() {
+    echo "["
+    if [[ $# != 1 ]]; then
+        tail -n +1 -- "$@" \
+            | perl -pe 's;^==>\s+(.*)\s+<==;},\n{"_filename":"\1","_content":;' \
+            | sed '1d'
+        echo "}"
+
+    else
+        echo "{\"_filename\":\"$1\",\"_content\":"
+        cat "$1"
+        echo "}"
+    fi
+    echo "]"
+}
+
+if [ $# -lt 1 -o "$1" == "-h" -o "$1" == "--help" ]; then
+    . _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1
+    exit 1
+    exit 1
+fi
+
+if [ "$1" == "--space" ]; then
+    shift
+    json_concat_obj "$@"
+elif [ "$1" == "--files" ]; then
+    if [ $# -gt 1 ]; then
+
+        shift
+        json_concat_files "$@"
+    else
+
+        json_concat_files $(cat)
+
+    fi
+else
+    json_concat_arr "$@"
+fi

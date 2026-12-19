@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' ||
+	process.stdin.isTTY) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+
+
+function getKeyValuePair(line) {
+	const lineParts = line.match(/([^:]+)(?::(.*))?/);
+	if (lineParts[2] && lineParts[2].trim()) {
+		return {
+			key : lineParts[1].trim(),
+			value : lineParts[2].trim()
+		};
+	} else {
+		return {
+			key : null,
+			value : lineParts[1].trim()
+		};
+	}
+}
+
+function getTargetObject(path, outputJson) {
+	let targetObject = outputJson;
+	for (let i = 0; i < path.length; i++) {
+		if ((typeof targetObject[path[i]]) == "object") {
+			targetObject = targetObject[path[i]];
+		}
+	}
+	return targetObject;
+}
+
+function isString(path, outputJson) {
+	let targetObject = outputJson;
+	for (let i = 0; i < path.length; i++) {
+		targetObject = targetObject[path[i]];
+	}
+	return typeof targetObject == "string";
+}
+
+function setProperty(path, keyValue, outputJson, overwrite) {
+	const targetObject = getTargetObject(path, outputJson); 
+	if (keyValue.key == null) {
+		keyValue = {
+			key : keyValue.value,
+			value : {}
+		};
+	}
+	if (targetObject[keyValue.key]) { 
+		if (Array.isArray(targetObject[keyValue.key])) {
+			targetObject[keyValue.key].push(keyValue.value);
+		} else {
+			targetObject[keyValue.key] = [
+				targetObject[keyValue.key],
+				keyValue.value
+			];
+		}
+		if (!overwrite) {
+			path.push(keyValue.key);
+		}
+		keyValue.key = targetObject[keyValue.key].length - 1;
+	} else {
+		targetObject[keyValue.key] = keyValue.value;
+	}
+	if (!overwrite) {
+		path.push(keyValue.key);
+	} else {
+		path[path.length - 1] = keyValue.key;
+	}
+}
+
+function appendString(path, value, outputJson) {
+	const targetObject = getTargetObject(path, outputJson);
+	targetObject[path[path.length - 1]] = targetObject[path[path.length - 1]] + " " + value.trim();
+}
+
+let previousTabCount = -1;
+function parseLine(line, path, outputJson) {
+	if (isComment(line)) {
+		return;
+	}
+	const tabCount = line.match(/^\t*/)[0].length;
+	const keyValue = getKeyValuePair(line);
+	if (tabCount > previousTabCount) { 
+		if (isString(path, outputJson)) {
+			appendString(path, keyValue.value, outputJson);
+		} else {
+			setProperty(path, keyValue, outputJson, false);
+			previousTabCount = tabCount;
+		}
+	} else if (tabCount == previousTabCount) { 
+		setProperty(path, keyValue, outputJson, true);
+		previousTabCount = tabCount;
+	} else if (tabCount < previousTabCount) { 
+		let arrayIndexCount = 0; 
+		for (let i = 0; i < path.length; i++) {
+			if (typeof path[i] == "number") {
+				arrayIndexCount++;
+			}
+		}
+		while (path.length > tabCount + arrayIndexCount) {
+			if (typeof path[path.length - 1] == "number") { 
+				arrayIndexCount--;
+			}
+			path.pop();
+		}
+		setProperty(path, keyValue, outputJson);
+		previousTabCount = tabCount;
+	} else {
+		console.error("Could not parse line: " + line);
+	}
+}
+
+function isComment(line) {
+	return line.match(/^\s*\/\//);
+}
+
+function tab2json(tabbedData) {
+	const outputJson = {};
+	const lines = tabbedData.split("\n");
+	const path = [];
+	lines.forEach(function(line) {
+		if (line.trim().length) {
+			parseLine(line, path, outputJson);
+		}
+	});
+	return outputJson;
+}
+
+
+
+const byline = require("byline");
+
+const input=[];
+const stream = byline(process.stdin);
+stream.on("data", function(line) {
+    input.push(line+"");
+}).on("end", function(){
+	console.log(JSON.stringify(tab2json(input.join("\n")),null,"  "));	
+});

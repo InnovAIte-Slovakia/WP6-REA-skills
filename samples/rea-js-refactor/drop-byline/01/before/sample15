@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' || process.stdin.isTTY) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+const byline = require('byline');
+
+byline(process.stdin)
+	.on('data', function (line) {
+		const arr = line.toString().split('#');
+		const inc = (arr.length - 2) * 2;
+		console.log(Array(inc + 1).join(' ') + '-' + arr[arr.length - 1]);
+	});

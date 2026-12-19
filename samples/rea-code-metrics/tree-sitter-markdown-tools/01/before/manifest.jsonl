@@ -1,0 +1,8 @@
+{"id":"0001","name":"plain-fenced","file":"case-0001-plain-fenced.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0002","name":"indented-block","file":"case-0002-indented-block.md","counts":{"fenced_code_block":0,"indented_code_block":1}}
+{"id":"0003","name":"fenced-no-info","file":"case-0003-fenced-no-info.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0004","name":"bash-fenced","file":"case-0004-bash-fenced.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0005","name":"fenced-in-list","file":"case-0005-fenced-in-list.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0006","name":"fenced-after-unclosed-emphasis","file":"case-0006-fenced-after-unclosed-emphasis.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0007","name":"tilde-outer-backtick-inner","file":"case-0007-tilde-outer-backtick-inner.md","counts":{"fenced_code_block":1,"indented_code_block":0}}
+{"id":"0008","name":"closing-fence-shorter","file":"case-0008-closing-fence-shorter.md","counts":{"fenced_code_block":1,"indented_code_block":0}}

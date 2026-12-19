@@ -1,0 +1,6 @@
+#!/bin/bash
+
+git ls-files \
+    | perl -pe "s;.*\/;;g" \
+    | file-extension \
+    | sort | uniq -c | sort -nr

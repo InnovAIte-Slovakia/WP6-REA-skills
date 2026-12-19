@@ -1,0 +1,19 @@
+#!/bin/bash
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || { [ -t 0 ] && [ "$#" == 0 ]; }; then
+	. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+	exit 1
+fi
+
+if ! [ -t 0 ]; then
+	if [[ $1 == "--url" ]]
+	then
+		shift
+		cat | xargs -P 1 -L 1 -I {} curl -s --insecure --compressed -o /dev/null -w '%{http_code}\t%{url_effective}\n' {} "$@"
+	else
+		cat | xargs -P 1 -L 1 -I {} curl -s --insecure --compressed -o /dev/null -w '%{http_code}\n' {} "$@"
+	fi
+
+else
+	curl -s --insecure --compressed -o /dev/null -w '%{http_code}' "$@"
+fi

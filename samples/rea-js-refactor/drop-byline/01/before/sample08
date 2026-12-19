@@ -1,0 +1,11 @@
+#!/usr/bin/env node
+
+
+
+require("byline")(process.stdin)
+.on("data", line => {
+	var match = (line + "").match(/(['"])(\\\1|.)+?\1/g);
+	match === null || console.log(match.map(str => {
+		return str.replace(/^['"]|['"]$/g, '');
+	}).join("\n"));
+})

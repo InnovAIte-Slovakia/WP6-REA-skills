@@ -1,0 +1,6 @@
+{"kind": "full_reference_link", "line": 3, "col": 10, "endLine": 3, "endCol": 20, "byteOffset": {"start": 34, "end": 44}, "raw": "[ok][real]", "label": "ok", "url": "real.md", "title": "", "file": "01-unresolved.md"}
+{"kind": "full_reference_link", "line": 5, "col": 17, "endLine": 5, "endCol": 27, "byteOffset": {"start": 69, "end": 79}, "raw": "[t][undef]", "label": "t", "url": "", "title": "", "resolved": false, "file": "01-unresolved.md"}
+{"kind": "collapsed_reference_link", "line": 7, "col": 22, "endLine": 7, "endCol": 30, "byteOffset": {"start": 108, "end": 116}, "raw": "[gone][]", "label": "gone", "url": "", "title": "", "resolved": false, "file": "01-unresolved.md"}
+{"kind": "shortcut_link", "line": 9, "col": 21, "endLine": 9, "endCol": 32, "byteOffset": {"start": 144, "end": 155}, "raw": "[only text]", "label": "only text", "url": "", "title": "", "resolved": false, "file": "01-unresolved.md"}
+{"kind": "image", "line": 11, "col": 18, "endLine": 11, "endCol": 37, "byteOffset": {"start": 180, "end": 199}, "raw": "![broken alt][nope]", "label": "broken alt", "url": "", "title": "", "resolved": false, "file": "01-unresolved.md"}
+{"kind": "image", "line": 13, "col": 27, "endLine": 13, "endCol": 38, "byteOffset": {"start": 233, "end": 244}, "raw": "![bare img]", "label": "bare img", "url": "", "title": "", "resolved": false, "file": "01-unresolved.md"}

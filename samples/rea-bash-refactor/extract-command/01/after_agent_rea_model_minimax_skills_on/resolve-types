@@ -1,0 +1,37 @@
+#!/bin/bash
+
+## resolve-types — Resolve command names to their type descriptions
+##
+## Resolves command names to type information using bash builtin type.
+## Processes input from stdin (null-separated) and outputs type descriptions.
+##
+## Usage:
+##     cat commands.txt | resolve-types
+##     printf '%s\0' cmd1 cmd2 | resolve-types
+##
+## Samples:
+##
+##     # Resolve a list of commands
+##     printf '%s\0' bash ls node python | resolve-types
+##
+##     # Use in pipeline with tr to convert newlines to nulls
+##     sort -u commands.txt | tr '\n' '\0' | resolve-types
+##
+## Input:
+##   Null-separated command names from stdin
+##
+## Output:
+##   One line per command with type description (e.g., "bash is /bin/bash")
+
+# Resolve type for each command passed as arguments
+function _resolve_type() {
+    for c in "$@"; do
+        # We redirect stderr to stdout so "not found" becomes part of the string
+        builtin type -a -- "$c" 2>&1 | head -n1
+    done
+}
+export -f _resolve_type
+
+# Process null-separated input and resolve each command
+# Uses xargs to batch process 50 commands at a time
+tr "\n" "\0" | xargs -0 -n 50 bash -c '_resolve_type "$@"' _

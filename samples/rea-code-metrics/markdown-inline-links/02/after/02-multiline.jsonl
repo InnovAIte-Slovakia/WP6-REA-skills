@@ -1,0 +1,1 @@
+{"kind": "link_reference_definition", "line": 5, "col": 1, "endLine": 7, "endCol": 14, "byteOffset": {"start": 42, "end": 84}, "raw": "[l]: target.md\n    \"Line one\n    line two\"", "label": "l", "normalizedLabel": "L", "url": "target.md", "title": "Line one\n    line two", "file": "02-multiline.md"}

@@ -1,0 +1,89 @@
+#!/bin/bash
+
+## Short purpose of the script
+## Converts resolved command lines (from resolve-type) into JSON objects with type, name, file, dir, realpath, system
+## Anonymizes home directory paths; non-existent commands are output with type="unknown"
+## Version: 2.1
+##
+## Usage:
+##     resolve-type | resolve-calls-json
+##
+## Input: one line per resolved command (output of resolve-type):
+##     name is /path/to/command
+##     name: not found
+##     name is a shell builtin
+##     name is a shell keyword
+##     name is a function
+##
+## Output JSON structure for each resolved command:
+##   {
+##     "type": "cmd" | "cmd-link" | "a shell builtin" | "a shell keyword" | "function" | "unknown",
+##     "name": "command-name",
+##     "file": "~/path/to/command" | "/usr/bin/cmd" | "",
+##     "dir": "~/path/to" | "/usr/bin" | "",
+##     "realpath": "~/path/to/command" | "/usr/bin/cmd" | "",
+##     "system": true | false
+##   }
+
+readline-js '
+    //return this;
+    const [name,file]=this.split(" is "); 
+    const {HOME}=process.env;
+    let n,t,f,d,rp,s;
+    if(this.endsWith(": not found")){
+        t="unknown";
+        n=this.split(":")[3].trim();
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a shell builtin")) {
+        t="a shell builtin";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a shell keyword")) {
+        t="a shell keyword";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else if(this.endsWith("a function")) {
+        t="function";
+        n=name;
+        f=""
+        d="";
+        rp="";
+        s=true;
+    }
+    else {
+        t="cmd";
+        n=name.split("/").pop();
+        f=ctx.path.resolve(file);
+        d=ctx.path.dirname(f);
+        rp=ctx.fs.realpathSync(f)
+        if(f!==rp) t+="-link"
+
+        const re=new RegExp(`^${HOME}/`);
+        f=f.replace(re,"~/");
+        d=d.replace(re,"~/");
+        rp=rp.replace(re,"~/");
+        s=rp.startsWith("/");    
+    }
+    
+
+    return JSON.stringify({
+        type:t,
+        name:n,
+        file:f,
+        dir:d,
+        realpath:rp,
+        system:s
+    })    
+' path:path fs:fs 

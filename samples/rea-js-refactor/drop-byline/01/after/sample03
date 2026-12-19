@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+
+const readline = require('readline');
+
+readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
+	.on('line', function (line) {
+		if (line.length === 0) return; 
+		process.stdout.write(line + '\t' + (line + '').length + '\n');
+	});

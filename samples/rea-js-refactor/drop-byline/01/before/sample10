@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' ||
+	(process.stdin.isTTY && process.argv.length === 2)) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+
+
+const traverse = require("traverse");
+const byline = require("byline");
+const ejs = require("ejs");
+const path = require('path');
+
+const args = process.argv.slice(2); 
+const rootName = args[0] || "__UNDEF__"; 
+let title = args[1] || ""; 
+title && (title = "title "+title); 
+
+const templates = {
+    "uml": normalizeTemplatePath("uml.ejs"),
+    "class": normalizeTemplatePath("class.ejs"),
+    "connection": normalizeTemplatePath("connection.ejs")
+};
+
+readInput(handleInput, rootName, templates);
+
+function readInput(handleInput, rootName, templates) {
+    const buffer = [];
+    const stream = byline(process.stdin);
+    stream.on("data", function(line) {
+        buffer.push(line + "");
+    });
+    stream.on("end", function() {
+        handleInput(buffer.join("\n"), rootName, templates);
+    });
+}
+
+function handleInput(objString, rootName, templates) {
+    const obj = JSON.parse(objString); 
+
+    const res = traverse(obj).reduce(function(prev, node) {
+        
+        if (isPlainObject(node) || isPlainArray(node)) {
+            
+            const isArray = isPlainArray(node);
+            const isPartOfArray = this.parent ? isPlainArray(this.parent.node) : false;
+
+            let parentKey = this.parent && this.parent.key;
+            const key = isPartOfArray ? parentKey : (this.key || rootName);
+            
+
+            ejs.renderFile(templates["class"], {
+                name: normalizeClassName(key),
+                props: isArray ? [] : Object.keys(node).filter(function(key) {
+                    const val = node[key];
+                    return isPrimitiveValue(val);
+                })
+            }, {}, function(err, resolvedTemplate) {
+                prev.classes[key] = resolvedTemplate;
+            });
+
+            if (this.parent) {
+                
+                
+                if (!isNaN(+parentKey)) {
+                    parentKey = this.parent.parent.key;
+                }
+                ((parentKey || rootName) != key) && createConnection(prev.connections, parentKey || rootName, key, isArray, templates["connection"]);
+            }
+        }
+        return prev;
+    }, {
+        title : title,
+        connections: [],
+        classes: {}
+    });
+
+    res.classes = Object.keys(res.classes).map(function(k) {
+        return res.classes[k];
+    });
+    ejs.renderFile(templates["uml"], res, {}, function(err, resolvedTemplate) {
+        console.log(resolvedTemplate);
+    });
+}
+
+function createConnection(connections, from, to, isArray, template) {
+    ejs.renderFile(template, {
+        from: normalizeClassName(from),
+        to: normalizeClassName(to),
+        isArray: isArray,
+        label : to
+    }, {}, function(err, resolvedTemplate) {
+        err && console.log(err);
+        if (!~connections.indexOf(resolvedTemplate)) {
+            
+            connections.push(resolvedTemplate);
+        }
+    });
+}
+
+function normalizeTemplatePath(templateName) {
+    return path.join(__dirname, '_json2plantuml', templateName);
+}
+
+function normalizeClassName(className) {
+    return className.substr(0, 1).toUpperCase() + className.substr(1);
+}
+
+function isPlainObject(value) {
+    return Object.prototype.toString.call(value) == "[object Object]";
+}
+
+function isPlainArray(value) {
+    return Object.prototype.toString.call(value) == "[object Array]";
+}
+
+function isPrimitiveValue(value) {
+    return !isPlainObject(value) && !isPlainArray(value);
+}

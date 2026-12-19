@@ -1,0 +1,106 @@
+#!/bin/bash
+
+## find-javascript — List JavaScript script files under a directory
+##
+## Enumerates JS scripts inside SEARCH_DIR (default: current directory).
+## Two sources are combined, deduplicated, and sorted:
+##   - files named *.js / *.mjs / *.cjs / *.ajs (catches scripts without a shebang)
+##   - files whose first line is a node shebang (catches extensionless scripts)
+##
+## Discovery can use git-tracked files (default) or the filesystem:
+##   - git: `git ls-files` + `git grep` — fast, but only sees tracked files
+##   - filesystem: `find` + `grep` (line 1 only) — sees every file on disk, incl. untracked
+##
+## WARNING: the git default silently omits untracked/new files. Any operation
+## on the working tree (gates, codemods, audits of files you are editing) MUST
+## pass --filesystem; a truncated result still looks like a complete list.
+##
+## Version: 2.1
+##
+## Usage:
+##     find-javascript [--git | --filesystem] [SEARCH_DIR]
+##
+## Switches:
+##   --git          Use git-tracked discovery (default)
+##   --filesystem   Use filesystem discovery (find + grep, line 1)
+##   -h, --help     Show this help
+##
+## Inputs:
+##   SEARCH_DIR  Directory to search (default: .)
+##
+## Outputs:
+##   stdout  One JS file path per line, sorted and unique
+##
+## Samples:
+##     # list git-tracked JS files in the current directory
+##     find-javascript
+##
+##     # list JS files under a specific folder (filesystem)
+##     find-javascript --filesystem src/scripts
+
+# No stdin fallback and zero args is a valid invocation (SEARCH_DIR defaults to .)
+# -> no `-t 0` / arg-count validation; only -h/--help triggers help.
+if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
+    perl -ne "/^## ?/ && s/^## ?//g && print" "${BASH_SOURCE[0]}"
+    exit 1
+fi
+
+MODE="git"
+SEARCH_DIR="."
+
+for arg in "$@"; do
+    case "$arg" in
+        --git)        MODE="git" ;;
+        --filesystem) MODE="filesystem" ;;
+        --fs)         MODE="filesystem" ;;
+        *)            SEARCH_DIR="$arg" ;;
+    esac
+done
+
+# Normalize the search root: always emit paths prefixed with SEARCH_DIR
+# (trailing slash normalised), so a symlinked or slash-less input behaves
+# like the same directory given with a trailing slash.
+PREFIX="${SEARCH_DIR%/}/"
+
+SHEBANG='^#[[:space:]]*![[:space:]]*.*node'
+
+# git (default) enters the repo so git ls-files/grep work (git is cwd-scoped); fs resolves symlinked/slash-less roots
+cd "$SEARCH_DIR"
+
+# Keep only shebangs that sit on the first line and strip the "path:1:#" prefix
+first_line_only() { grep ':1:#' | sed 's;:1:#.*$;;'; }
+
+# Re-prefix scanned (cwd-relative) paths with SEARCH_DIR for the caller's cwd
+prefix() { sed -e 's#^\./##' -e "s#^#$PREFIX#"; }
+
+list_git() {
+    git ls-files "*.js" "*.mjs" "*.cjs" "*.ajs"
+    git grep -n -E -e "$SHEBANG" |
+        first_line_only
+}
+
+list_filesystem() {
+    find . -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ajs' \)
+    grep -Ern -m 1 -e "$SHEBANG" . 2>/dev/null |
+        first_line_only
+}
+
+if [ "$MODE" = "git" ]; then
+    git_files="$(list_git | prefix | sort -u)"
+    git_count="$(printf '%s\n' "$git_files" | grep -c . || true)"
+    fs_count="$(list_filesystem | sort -u | wc -l | tr -d ' ')"
+
+    [ -n "$git_files" ] && printf '%s\n' "$git_files"
+
+    # The git default silently truncates to tracked files. Say so on stderr so
+    # a working-tree operation cannot mistake a partial list for a full one.
+    if [ "$fs_count" -gt "$git_count" ]; then
+        echo "warning: git mode lists $git_count file(s); $fs_count exist on disk" >&2
+        echo "warning: untracked/new files are omitted — pass --filesystem" >&2
+    fi
+else
+    list_filesystem | prefix | sort -u
+fi
+
+# This is based on cinderella implementation and shall be kept consistent
+# see: https://github.com/ainthek/cinderella/issues/633

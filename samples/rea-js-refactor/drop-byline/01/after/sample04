@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+
+
+var readline = require("readline");
+var stream = readline.createInterface({
+	input: process.stdin,
+	crlfDelay: Infinity
+});
+var drequire = require("drequire")();
+var locale = drequire("dojo/date/locale");
+
+var progArgs = process.argv.slice(2); 
+var inFormat = progArgs[0];
+var outFormat = progArgs[1];
+
+var opts = {
+	selector : "date",
+	datePattern : inFormat
+}
+
+var parse = inFormat ? inFormat in Date.prototype ? function(str){
+		var d=new Date();
+		d[inFormat](+str);
+		return d;
+	}: function(str) {
+		return locale.parse(str,opts);
+} : function(str) { 
+	var d=new Date();
+	d.setTime(str);
+	return d;
+};
+
+
+var format = outFormat ? outFormat in Date.prototype ? function(d){
+		return d[outFormat]();
+	}: function(d) {
+		return locale.format(d, {
+		selector : "date",
+		datePattern : outFormat
+	});
+} : function(d) {
+	return d.toISOString()
+};
+
+stream.on("line", function(line ) {
+	if (line.length === 0) return; 
+	
+	line+="";
+	var s = line.split("\t");
+	var d = parse(s[0]);
+	console.log("%s\t%s",format(d),line);
+});

@@ -1,0 +1,116 @@
+#!/bin/bash
+
+sh_doc(){
+
+. _relpath.sh
+
+grepHeadings2md(){
+	:
+}
+class2src(){
+	fqn=$1
+	src=$(echo "$fqn" | tr "." "/")
+	src+=".java"
+	git ls-files "*/$src" || return 1
+}
+
+log() {
+	echo "$@" 1>&2;
+}
+tmp(){
+	echo "$TMP/$$.$RANDOM"
+}
+tmp_rm(){
+	rm "$TMP/$$*"
+}
+C='```'
+
+_list(){
+	git ls-files "*.sh.md" | grep -v -e "/_.*"
+}
+_run(){
+
+	chapterFile=$1
+
+	if [[ -z $1 ]]
+	then
+		log "sh_doc version 0.06"
+		log "Usage sh_doc <sh.md | -all> [--save|--save-only] [--no-css | path to template]"
+		log "avaliable files are those that are ADDED to git and private (_) folders and files are ignored"
+		log "You can RUN one of the following or use -all to generate all"
+		log "If you see nothing: change folder, or add your files to git please"
+		log ""
+		_list | awk '{print "sh_doc " $1}' 1>&2;
+
+		return 1
+	fi
+	if [[ ! -e "$chapterFile" ]]
+	then
+		log "$1 not found"
+
+		return 1
+	fi
+
+	log "Processing: $chapterFile"
+	export SH_DOC_MASTER_FILE=$(cd $(dirname $1); pwd)/$(basename $1)
+	export SH_DOC_MASTER_FOLDER=$(cd $(dirname $1); pwd)
+	log "SH_DOC_MASTER_FILE:$SH_DOC_MASTER_FILE"
+	log "SH_DOC_MASTER_FOLDER:$SH_DOC_MASTER_FOLDER"
+
+	source $chapterFile
+
+}
+_run_and_postprocess(){
+
+	if [[ -z $2 ]]
+	then
+		_run $1 $2;
+	else
+		_run $1 $2 | tee "${1%%.sh.md}.md" | _post_process $1 $2 $3
+		 log "Out: ${1%%.sh.md}.md"
+	fi
+}
+_post_process(){
+
+	out="${1%%.sh.md}.html"
+	_css="$SH_DOC_DEFAULT_TEMPLATE"
+
+	if (( $# >= 3 ))
+	then
+    	log "css custom template: $3"
+    	_css="$3"
+	fi
+	if [[ $_css == "--no-css" ]]
+	then
+		css=" "
+		log "css - no template"
+	else
+		if [[ -z $(pwd -W 2>/dev/null) ]]
+		then
+			css=$(cd $(dirname $_css); pwd)/$(basename $_css)
+			log "css with OSX style: $css"
+		else
+			css=$(echo $(cd $(dirname $_css); pwd -W)/$(basename $_css) | sed 's;/;\\;g')
+			log "css with win style: $css"
+		fi
+	fi
+	log "Running in $pwd"
+	log "pandoc -o "$out" -c "$css" --data-dir=$(dirname $1) --standalone --self-contained "
+
+	pandoc -o "$out" -c "$css" --data-dir=$(dirname $1)  --standalone --self-contained \
+	&& [[ $2 != '--save-only' ]] && xs-open $out
+	log "Out: $out"
+}
+
+log "sh_doc v.20130320.1"
+if [[ $1 == "-all" ]]
+then
+	for f in $(_list)
+	do
+
+		_run_and_postprocess $f $2 $3
+	done
+else
+	_run_and_postprocess $1 $2 $3
+fi
+}

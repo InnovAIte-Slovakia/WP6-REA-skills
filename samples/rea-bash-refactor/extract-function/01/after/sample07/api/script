@@ -1,0 +1,42 @@
+#!/bin/bash
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+	if [ "$#" == 0 ]
+	then
+		. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+		exit 1
+	fi
+fi
+
+creds() {
+	local creds_file="$1" line dec
+	if [ -f "$creds_file" ]; then
+		read -r line < "$creds_file"
+		if is_b64_creds "$line"; then
+			dec=$(printf '%s\n' "$line" | base64decode) || return 1
+			printf -- '--header\nX-Credential-Id: %s\n--header\nX-Credential-Key: %s\n' "${dec%%:*}" "${dec#*:}"
+		else
+			printf -- '--header\nX-Credential: %s\n' "$line"
+		fi
+	elif [ -n "$AUTH_CONTEXT" ]; then
+		printf -- '--header\nX-Credential: %s\n' "$AUTH_CONTEXT"
+	fi
+}
+
+is_b64_creds() {
+	local v="$1" dec
+	dec=$(printf '%s\n' "$v" | base64decode) || return 1
+	[[ "$dec" == *:* ]]
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+	: "${HOME:?The environment variable HOME must be set!}"
+	IFS=$'\n' read -r -d '' -a credentials < <(creds "$HOME/.api_creds")
+
+	c="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+	curl \
+		--header 'Content-Type: application/json' \
+		--cacert "$c/../_certs/bundle.pem" \
+		"${credentials[@]}" \
+		"$@"
+fi

@@ -1,0 +1,65 @@
+#!/bin/bash
+
+echo "setup-git-aliases: staring... wait till the end please"
+
+git config --global --unset alias.update
+git config --global --unset alias.fetch-origin
+git config --global --unset alias.merge-origin
+git config --global --unset alias.pull-origin
+git config --global --unset alias.dff
+git config --global --unset alias.find
+git config --global --unset alias.proxyoff
+git config --global --unset alias.proxyon
+git config --global --unset alias.proxy
+git config --global --unset alias.noproxy
+git config --global --unset alias.lg
+
+git config --global alias.co checkout
+git config --global alias.su 'submodule update'
+git config --global alias.s status
+
+git config --global alias.lc '!basename $(git remote -v show -n origin | grep Push | cut -d: -f2-) && git symbolic-ref HEAD && git log --stat-width=140 --stat-name-width=120 --no-merges --stat -1'
+
+git config --global alias.stash-all '!git stash --include-untracked'
+
+git config --global alias.pp '!git pull && git submodule update && git push'
+
+git config --global alias.unmerge '!git reset --hard HEAD && git clean -d -f && git submodule update && git status'
+
+git config --global alias.df '!git diff --stat-width=140 --stat-name-width=120'
+
+git config --global alias.ff '!echo "" && \
+	echo "------------------ FILE NAMES -------------------" && \
+	echo "" && \
+	git ls-files "*$1*" && \
+	echo "" && \
+	echo "----- Renamed or deleted -----" && \
+	echo "" && \
+	git log "origin/`git branch | grep "*" | sed "s/* //"`@{1 month ago}..origin/`git branch | grep "*" | sed "s/* //"`" --find-renames --name-status \
+	--format="%Cred%an: %Cgreen%s%Creset%N" --stat-width=140 --stat-name-width=120 --diff-filter=RD | \
+	grep "$1" | grep "^D\|^R" || \
+	echo "Nothing found"'
+
+git config --global alias.fif '!echo "" && \
+	echo "------------------ CODE ---------------" && \
+	echo "" && \
+	git grep "$1" -- .'
+
+git config --global alias.fic '!echo "" && \
+	echo "------------------ COMMIT MESSAGE ---------------" && \
+	echo "" && \
+	git log --grep="$1" -- .'
+
+git config --global alias.f '!git ff "$1" && \
+	git fic "$1" && \
+	git fif "$1"'
+
+git config --global alias.who '! git-who $@ '
+
+git config --global alias.new 'log HEAD@{1}..HEAD@{0} --pretty=format:"%C(yellow)%h\ %ad%C(yellow bold)%d\ %Creset%s%C(cyan)\ [%cn]" --decorate --date=relative'
+
+git config --global alias.ls 'log --pretty=format:"%C(yellow)%h\ %m %ad%C(yellow bold)%d\ %Creset%s%C(cyan)\ [%cn] %Creset" --decorate --date=relative'
+git config --global alias.ll 'log --pretty=format:"%C(yellow)%h\ %m %ad%C(yellow bold)%d\ %Creset%s%C(cyan)\ [%cn] %Creset" --decorate --numstat --date=relative'
+
+echo "setup-git-aliases: end ... your alias list is now:"
+git-aliases

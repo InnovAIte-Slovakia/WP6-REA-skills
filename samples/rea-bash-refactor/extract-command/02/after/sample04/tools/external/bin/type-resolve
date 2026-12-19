@@ -1,0 +1,19 @@
+#!/bin/bash
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ -t 0 ]; then
+    perl -ne "/^## ?/ && s/^## ?//g && print" "${BASH_SOURCE[0]}"
+    exit 1
+fi
+export LC_ALL=C
+export LANG=C
+
+function _resolve_type() {
+    for c in "$@"; do
+
+        builtin type -a -- "$c" 2>&1 | head -n1
+    done
+}
+export -f _resolve_type
+
+tr "\n" "\0" | xargs -0 -n 50 \
+    bash -c '_resolve_type "$@"' _

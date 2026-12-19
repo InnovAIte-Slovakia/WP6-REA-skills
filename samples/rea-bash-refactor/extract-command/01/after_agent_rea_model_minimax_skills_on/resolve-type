@@ -1,0 +1,12 @@
+#!/bin/bash
+
+## resolve-type — resolves type for model and skills
+##
+## Usage:
+##     resolve-type <model> [<skill>...]
+##
+## Examples:
+##     echo "item1" | resolve-type
+##     printf '%s\0' "item1" "item2" | resolve-type
+
+xargs -0 -n 50 bash -c '_resolve_type "rea minimax minimax-m2.5"' _

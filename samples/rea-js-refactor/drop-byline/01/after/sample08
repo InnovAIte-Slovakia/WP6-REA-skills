@@ -1,0 +1,18 @@
+#!/usr/bin/env node
+
+
+
+
+const readline = require("readline");
+
+const stream = readline.createInterface({
+	input: process.stdin,
+	crlfDelay: Infinity
+});
+stream.on("line", line => {
+	if (line.length === 0) return; 
+	var match = (line + "").match(/(['"])(\\\1|.)+?\1/g);
+	match === null || console.log(match.map(str => {
+		return str.replace(/^['"]|['"]$/g, '');
+	}).join("\n"));
+});

@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+
+
+const gonzo = require('gonzales-ast');
+const buff = [];
+require('readline')
+	.createInterface({ input: process.stdin, crlfDelay: Infinity })
+	.on('line', function(line) {
+		
+		
+		buff.push(line += "");
+	}).on('close', function() {
+		const ast = gonzo.parse(buff.join("")); 
+		console.log(gonzo.pretty(ast));
+	});

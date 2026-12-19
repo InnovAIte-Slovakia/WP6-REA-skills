@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' || process.stdin.isTTY) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+var compact = require("./_json_array_compact/compact.js");
+var buff = [];
+require('readline')
+    .createInterface({ input: process.stdin, crlfDelay: Infinity })
+    .on('line', function(line) {
+        if (line.length === 0) return; 
+        buff.push(line + "");
+    }).on('close', function() {
+        var data = JSON.parse(buff.join(""));
+        console.log(JSON.stringify(compact(data)));
+    });

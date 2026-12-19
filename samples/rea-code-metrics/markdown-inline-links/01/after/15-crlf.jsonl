@@ -1,0 +1,3 @@
+{"kind": "inline_link", "line": 3, "col": 3, "endLine": 3, "endCol": 20, "byteOffset": {"start": 25, "end": 42}, "raw": "[alpha](a.md \"T\")", "label": "alpha", "url": "a.md", "title": "T", "file": "15-crlf.md"}
+{"kind": "image", "line": 5, "col": 1, "endLine": 5, "endCol": 18, "byteOffset": {"start": 52, "end": 69}, "raw": "![solo](solo.png)", "label": "solo", "url": "solo.png", "title": "", "file": "15-crlf.md"}
+{"kind": "full_reference_link", "line": 7, "col": 6, "endLine": 7, "endCol": 15, "byteOffset": {"start": 78, "end": 87}, "raw": "[beta][b]", "label": "beta", "url": "b.md", "title": "", "file": "15-crlf.md"}

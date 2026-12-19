@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+
+
+const gonzo = require('gonzales-ast');
+const byline = require("byline");
+const buff = [];
+byline(process.stdin, {
+	keepEmptyLines : true
+}) 
+.on("data", function(line) {
+	buff.push(line += "");
+
+}).on("end", function() {
+	const ast = gonzo.parse(buff.join("")); 
+	console.log(gonzo.pretty(ast));
+});

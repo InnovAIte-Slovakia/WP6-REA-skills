@@ -1,0 +1,46 @@
+#!/bin/bash
+## Regenerates the arm output (after_tool/) for markdown-inline-links case 01.
+##
+## Runs the tool once per fixture in ../before/ and writes one JSONL file per
+## fixture to ../after_tool/<fixture>.jsonl. Never touches ../after/ — the
+## golden changes only by hand review (samples README: its git diff is the
+## change to sign off on).
+##
+## Usage:
+##     ./generate
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CASE_DIR="$(dirname "$SCRIPT_DIR")"
+BEFORE_DIR="$CASE_DIR/before"
+AFTER_DIR="$CASE_DIR/after_tool"
+# Resolve the tool to an absolute path BEFORE cd'ing into BEFORE_DIR, so the
+# relative six-level ../../../../../.. traversal still works after we change directory.
+TOOL="$(realpath "$SCRIPT_DIR/../../../../../skills/rea-code-metrics/scripts/markdown-metrics/markdown-inline-links")"
+LOG_DIR="$SCRIPT_DIR/logs"
+
+mkdir -p "$AFTER_DIR" "$LOG_DIR"
+# Wipe the outputs this script owns before rewriting them (samples README §8.1).
+rm -f "$AFTER_DIR"/*.jsonl
+
+TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+LOG_FILE="$LOG_DIR/$TIMESTAMP.log"
+
+echo "Tool:   $TOOL" | tee "$LOG_FILE"
+echo "Before: $BEFORE_DIR" | tee -a "$LOG_FILE"
+echo "After:  $AFTER_DIR/<fixture>.jsonl" | tee -a "$LOG_FILE"
+echo "" | tee -a "$LOG_FILE"
+
+# Run from inside BEFORE_DIR with a bare fixture name, so the "file" field in
+# the JSONL output is just the filename — portable across machines/checkouts.
+cd "$BEFORE_DIR"
+TOTAL=0
+for f in *.md; do
+    out="$AFTER_DIR/${f%.md}.jsonl"
+    "$TOOL" "$f" > "$out" 2>> "$LOG_FILE"
+    n=$(wc -l < "$out" | tr -d ' ')
+    TOTAL=$((TOTAL + n))
+    echo "$f -> ${out##*/} ($n records)" | tee -a "$LOG_FILE"
+done
+echo "Wrote $TOTAL records total" | tee -a "$LOG_FILE"

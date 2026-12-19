@@ -1,0 +1,19 @@
+#! /bin/bash
+##
+## generate — re-run the whole tree-sitter-markdown-tools code-blocks experiment:
+## 1. regenerate the fixture set + reference manifest (gen-code-blocks-cases.mjs,
+##    expectations computed with the BUILT-IN tree-sitter `markdown` grammar —
+##    the correct baseline),
+## 2. run every fixture through the custom `markdowntext` grammar and compare
+##    the code-block counts against the manifest (run-code-blocks-cases.mjs).
+##
+## Usage: bash generate       (from this directory; needs node + ast-grep)
+## Verify afterwards: npx mocha ../test/spec.js  (from samples/)
+##
+## AI Marking: Generated/modified by AI Kilo Code 7.8.18-gratex-027, used model gti-litellm/mimo-2.6-flash — sample renamed from rea-markdown-refactor-code-blocks to tree-sitter-markdown-tools
+##
+set -euo pipefail
+c="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+
+node "$c/gen-code-blocks-cases.mjs"
+node "$c/run-code-blocks-cases.mjs"

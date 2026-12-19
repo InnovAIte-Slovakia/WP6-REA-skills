@@ -1,0 +1,17 @@
+#!/bin/bash
+
+if [ "$1" == "-h" -o  "$1" == "--help" ]
+then
+	. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1; exit 1;
+	exit 1
+fi
+if [ "$#" -eq 0 ]
+then
+	env | grep ^INIT_REPO | grep -v "_REMOTE"
+elif [ "$1" == "-r" -o  "$1" == "--remote" ]
+then
+	env | grep ^INIT_REPO | grep "_REMOTE"
+elif [ "$1" == "-a" -o  "$1" == "--all" ]
+then
+	env | grep ^INIT_REPO
+fi

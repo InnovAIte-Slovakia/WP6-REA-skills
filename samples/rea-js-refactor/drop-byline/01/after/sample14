@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+
+
+
+if (process.argv[2] === '-h' || process.argv[2] === '--help' || process.stdin.isTTY) {
+	console.log(
+		require('fs').readFileSync(__filename, 'utf8')
+			.match(/^## ?.*/gm)
+			.map(line => line.replace(/^## ?/, ''))
+			.join('\n')
+	);
+	process.exit(1);
+}
+
+const readline = require('readline');
+const result = {};
+
+function toMdString(obj, inc) {
+	let mdTree = '';
+	for (const dir in obj) {
+		const nextDir = Object.keys(obj[dir]).length ? toMdString(obj[dir], inc + 2) : '';
+		mdTree += Array(inc).join(' ') + dir + '\n' + nextDir;
+	}
+	return mdTree;
+}
+
+readline
+	.createInterface({ input: process.stdin, crlfDelay: Infinity })
+	.on('line', function (line) {
+		if (line.length === 0) return; 
+		line.toString().split(/[\/]/).reduce(function (previous, segment) {
+			return previous = previous['- ' + segment] || (previous['- ' + segment] = {});
+		}, result);
+	})
+	.on('close', function () {
+		console.log(toMdString(result, 1));
+	});

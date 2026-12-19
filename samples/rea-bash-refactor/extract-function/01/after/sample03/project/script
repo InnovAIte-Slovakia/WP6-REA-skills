@@ -1,0 +1,21 @@
+#!/bin/bash
+
+base_list(){
+	env | grep "^INIT_REPO"
+}
+
+case "$1" in
+	-h|--help)
+		. _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1; exit 1;
+		exit 1
+		;;
+	-r|--remote)
+	    base_list | grep "_REMOTE"
+		;;
+	-a|--all)
+		base_list
+		;;
+	"")
+		base_list | grep -v "_REMOTE"
+		;;
+esac

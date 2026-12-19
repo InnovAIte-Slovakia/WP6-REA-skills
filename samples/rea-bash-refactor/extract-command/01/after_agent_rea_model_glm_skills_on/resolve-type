@@ -1,0 +1,64 @@
+#!/bin/bash
+
+## Resolves unique command names to their types and file paths, one line per name
+## Consumes command names on stdin and resolves each with the shell `type` builtin;
+## `type` stderr is merged into stdout so missing commands are reported in the
+## stream instead of being lost by the pipe.
+## Version: 1.0
+##
+## Usage:
+##     sort -u | resolve-type
+##
+## Samples:
+##
+##     # Resolve command names collected by query-calls (see query-calls-resolve)
+##     # Input: unique command names; Output: "<name> is <path-or-kind>" lines
+##     query-calls '/.*/' | jsontool -ga | sort -u | resolve-type
+##
+##     # Resolve a few names directly (NUL-separated)
+##     printf 'gcc\0ls\0cd\0nope\0' | resolve-type
+##
+##     # Resolve exported shell functions (only 'export -f' functions resolve as "function")
+##     export -f my_func; printf 'my_func\0' | resolve-type
+##
+## Input:
+##   Unique command names; newline- and NUL-separated streams are both accepted
+##   (newlines are normalized to NULs before the xargs -0 splitter).
+##
+## Output lines:
+##   "<name> is /path/to/cmd"                    executable or symlink (cmd / cmd-link)
+##   "<name> is a shell builtin"                 shell builtins (cd, echo, ...)
+##   "<name> is a shell keyword"                 shell keywords (if, for, ...)
+##   "<name> is a function"                      exported shell functions
+##   "bash: line N: type: <name>: not found"     command not found
+##   Downstream consumers parse the " is " separator and the ": not found"
+##   suffix - see query-calls-resolve.
+##
+## Notes:
+##   - Names are processed in batches of 50 (xargs -n 50) to amortize the cost
+##     of the `bash -c` child process used to run the exported helper.
+##   - Fresh `bash -c` children see only EXPORTED functions ('export -f'),
+##     which is why the resolver exports _resolve_type itself.
+##   - Only the first line of `type` output is kept, so function bodies are
+##     not leaked into the stream.
+##
+## Related tools:
+##   query-calls          - produces the command names being resolved
+##   query-calls-resolve  - downstream stage parsing these lines
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ -t 0 ]
+then
+    . _usage.sh "${BASH_SOURCE[0]}" 2 --strip_hashes 1;
+    exit 1
+fi
+
+_resolve_type() {
+    local cmd
+    for cmd in "$@"; do
+        type -- "$cmd" 2>&1 | head -n 1
+    done
+}
+export -f _resolve_type
+
+tr '\n' '\0' |\
+xargs -0 -n 50     bash -c '_resolve_type "$@"' _

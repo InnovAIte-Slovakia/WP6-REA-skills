@@ -1,0 +1,32 @@
+#!/bin/bash
+
+## Short purpose of the script
+## Resolves command names read from stdin to their type descriptions
+## Version: 1.0
+## Input: newline separated command names
+## Output: one line per name, exactly as printed by 'type -a'
+##   Console errors are merged into that line, so a missing command reads 'NAME: not found'
+##
+## Usage:
+##     cat command-names.txt | resolve-type
+##
+## Samples:
+##
+##     # Resolve a few command names, including one that does not exist
+##     printf '%s\n' bash ls nope | resolve-type
+##
+##     # Consumed by query-calls-resolve
+##     query-calls '/.*/' | query-calls-resolve
+##
+## Related tools:
+##   query-calls-resolve - Resolve commands called by files into JSON records
+
+function _resolve_type() {
+    for c in "$@"; do
+        # We redirect stderr to stdout so "not found" becomes part of the string
+        builtin type -a -- "$c" 2>&1 | head -n1
+    done
+}
+export -f _resolve_type
+
+tr "\n" "\0" | xargs -0 -n 50 bash -c '_resolve_type "$@"' _
