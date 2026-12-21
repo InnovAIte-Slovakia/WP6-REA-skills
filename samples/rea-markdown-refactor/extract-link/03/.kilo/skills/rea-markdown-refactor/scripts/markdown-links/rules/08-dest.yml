@@ -1,0 +1,5 @@
+id: dest
+language: markdowntext
+severity: hint
+rule:
+  kind: link_destination

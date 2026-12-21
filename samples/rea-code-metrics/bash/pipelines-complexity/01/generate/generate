@@ -1,0 +1,35 @@
+#! /bin/bash
+##
+## generate — regenerate the after_tool/ arm (profile B, no LLM).
+##
+## One mode = one tool run, pretty-printed with jq and streamed straight into
+## after_tool/<mode>/pipelines-complexity.jsonl (one formatted block per
+## record — the same JSON value stream the golden files use).
+## The golden ../after/ tree is never touched.
+##
+## Run: bash generate       Requires: pipelines-complexity, git
+##
+## Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+
+set -euo pipefail
+
+c="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REA_ROOT="$(git -C "$c" rev-parse --show-toplevel)"
+PIPELINES_COMPLEXITY="$REA_ROOT/skills/rea-code-metrics/scripts/bash/pipelines-complexity/pipelines-complexity"
+
+BEFORE="samples/rea-code-metrics/bash/pipelines-complexity/01/before"
+AFTER="$c/../after_tool"
+
+after_tool() {
+    local mode="$1" after="$AFTER/$1"
+    rm -rf "$after"
+    mkdir -p "$after"
+
+    cd "$REA_ROOT" # to get relative paths in JSONs
+    "$PIPELINES_COMPLEXITY" "$BEFORE" "--$mode" \
+        | jq . \
+        | tee "$after/pipelines-complexity.jsonl"
+}
+
+after_tool outer
+after_tool nested

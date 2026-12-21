@@ -1,0 +1,102 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "provider": {
+    "gti-litellm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Gratex LiteLLM",
+      "options": {
+        "baseURL": "{env:LITELLM_BASE_URL}",
+        "apiKey": "{env:LITELLM_API_KEY}"
+      },
+      "models": {
+        "Gemma4-31b": {
+          "name": "Gemma4-31b",
+          "reasoning": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "attachment": true,
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 16384
+          },
+          "variants": {
+            "low": {
+              "reasoningEffort": "low"
+            },
+            "medium": {
+              "reasoningEffort": "medium"
+            },
+            "high": {
+              "reasoningEffort": "high"
+            }
+          }
+        },
+        "Mistral-Small-3.2-24B-Instruct": {
+          "name": "Mistral-Small-3.2-24B-Instruct",
+          "reasoning": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "attachment": true,
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 32768
+          }
+        },
+        "deepseek-v4.1-flash": {
+          "name": "deepseek-v4.1-flash",
+          "reasoning": true,
+          "interleaved": {
+            "field": "reasoning_content"
+          },
+          "attachment": true,
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 491520,
+            "output": 1048576
+          },
+          "variants": {
+            "high": {
+              "reasoningEffort": "high"
+            },
+            "max": {
+              "reasoningEffort": "max"
+            }
+          }
+        }
+      }
+    }
+  },
+  // Pinned case models only (samples/README.md §14 feature 1): the three live ids
+  // the arms of this case run; an id absent here cannot start an arm.
+  // Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+  "small_model": "gti-litellm/deepseek-v4.1-flash",
+  "model": "gti-litellm/deepseek-v4.1-flash"
+}

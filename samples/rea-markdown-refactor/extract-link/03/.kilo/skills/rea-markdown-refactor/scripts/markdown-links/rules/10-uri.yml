@@ -1,0 +1,5 @@
+id: uri
+language: markdowntext
+severity: hint
+rule:
+  kind: uri

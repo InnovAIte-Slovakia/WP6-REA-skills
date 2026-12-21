@@ -1,0 +1,10 @@
+{
+  "name": "tree-sitter-markdown-tools",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Custom markdowntext grammar toolkit, ast-grep integration, and shared library for tree-sitter-markdown-text",
+  "license": "MIT",
+  "dependencies": {
+    "tree-sitter-markdown-text": "github:gratex/tree-sitter-markdown-text#v1.3.0"
+  }
+}

@@ -49,8 +49,7 @@ Three promises that make the switch trustworthy:
 ## Run
 
 ```bash
-cd samples
-npx mocha rea-code-metrics/markdown-inline-links/03/test/spec.js
+npx mocha samples/rea-code-metrics/markdown-inline-links/03/test/spec.js
 ```
 
 Expected: 4 passing (1 structural + 3 pins).

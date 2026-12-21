@@ -1,0 +1,30 @@
+# All code blocks in markdown: both unnamed fenced and indented.
+#
+# Combines find-unnamed-fenced-code-blocks and find-indented-code-blocks.
+#
+# Runs against the custom `markdowntext` grammar (fork of
+# tree-sitter-markdown-text, v1.3.0) instead of ast-grep's built-in `markdown`.
+# This is the FINAL/only grammar used. Loaded with the config in
+# ./tree-sitter-markdown-tools/sgconfig.markdowntext.yml.
+
+# Find unnamed + indented blocks → LLM produces git diff (run from workspace root):
+# ast-grep scan --json --config "${D}/../scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml" --rule "${D}/../scripts/rules/find-unnamed-and-indented.yml" "${SCOPE}" | jq -r '[.[] | {file: (.file | sub(".*samples/"; "samples/")), sl: .range.start.line, el: .range.end.line, sc: .range.start.column, ec: .range.end.column, type: (if (.text | test("^    ")) then "indented" else "unnamed-fenced" end), code: (if (.text | test("^    ")) then (.text | sub("^    "; "")) else (.text | split("\n")[1:-1] | join("\n")) end)}] | .[] | "# source: \(.file) | lines \(.sl)-\(.el) | cols \(.sc)-\(.ec) | type: \(.type)\n" + .code + "\n"' | <LLM> | git apply --check
+# Note: <LLM> = the LLM reads snippets, detects language, and produces the git diff format
+# LLM reads snippets, detects language, outputs git diff:
+#   unnamed-fenced → add language: ```bash, ```yaml, ```text
+#   indented → convert to fenced with language
+# LLM prompt: files/llm-prompt.md
+# Apply: git apply suggested.patch
+id: find-unnamed-and-indented
+language: markdowntext
+rule:
+  any:
+    - kind: indented_code_block
+    - all:
+        - kind: fenced_code_block
+        - not:
+            has:
+              kind: info_string
+              stopBy: end
+
+

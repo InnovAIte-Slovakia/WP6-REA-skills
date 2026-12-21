@@ -16,7 +16,7 @@
 // Layer 2 — [FIX #134] pins: hand-typed facts a golden regeneration can never
 //           overwrite (1 resolved + 5 unresolved, add-only flag, default hides).
 //
-// Run: cd samples && npx mocha rea-code-metrics/markdown-inline-links/03/test/spec.js
+// Run: npx mocha samples/rea-code-metrics/markdown-inline-links/03/test/spec.js
 //
 // Generated/modified by AI Kilo Code 7.8.18-gratex-027, used model gti-litellm/mimo-2.6-flash
 

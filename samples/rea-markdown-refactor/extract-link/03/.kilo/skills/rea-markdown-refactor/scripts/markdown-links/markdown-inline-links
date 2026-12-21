@@ -1,0 +1,9 @@
+#!/usr/bin/env node
+// Case-scope dispatcher: the extensionless entry would load as CJS under an
+// ancestor "type":"commonjs" package.json and die silently; dynamic import()
+// works from both module modes, and the real script as .mjs is always ESM.
+// Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+import('./markdown-inline-links.mjs').catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

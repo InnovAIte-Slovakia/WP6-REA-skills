@@ -1,0 +1,8 @@
+# Convention §10.1 — known-broken arms. Format: <arm> | <mechanism>
+# The mechanism must name the cause (analysis in test/report/REPORT-02.md),
+# not restate the symptom. Structural defects (missing arm, empty sample.md,
+# file-set drift) are never excused.
+# No arm is currently expected to fail: the former rea+memory minimax entry
+# moved with its arm into ../legacy/ (retired model id, §8 rule 2) — legacy/
+# sits outside the after_* glob and is no longer part of the tested matrix.
+# AI Marking: Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash

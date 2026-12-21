@@ -66,8 +66,7 @@ Five promises that make "delete dead definitions" a trustworthy feature:
 ## Run
 
 ```bash
-cd samples
-npx mocha rea-code-metrics/markdown-inline-links/02/test/spec.js
+npx mocha samples/rea-code-metrics/markdown-inline-links/02/test/spec.js
 ```
 
 Expected: 7 passing (2 structural + 5 pins).

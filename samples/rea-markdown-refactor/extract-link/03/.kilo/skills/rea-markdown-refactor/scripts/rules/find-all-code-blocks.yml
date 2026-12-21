@@ -1,0 +1,19 @@
+# Finds all code blocks (fenced + indented) in markdown files.
+#
+# Runs against the custom `markdowntext` grammar (fork of
+# tree-sitter-markdown-text, v1.3.0) instead of ast-grep's built-in `markdown`.
+# This is the FINAL/only grammar used. Loaded with the config in
+# ./tree-sitter-markdown-tools/sgconfig.markdowntext.yml.
+id: find-all-code-blocks
+language: markdowntext
+rule:
+  any:
+    - kind: fenced_code_block
+    - kind: indented_code_block
+
+# Per-file stats (one JSON line per file):
+# ast-grep scan --json --config "${D}/../scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml" --rule "${D}/../scripts/rules/find-all-code-blocks.yml" "${SCOPE}" | jq -c '[.[] | {file, text}] | group_by(.file) | .[] | {file: .[0].file, stats: {indented: ([.[] | select(.text | test("^\\s"))] | length), _fenced: ([.[] | select(.text | test("^\\S"))] | length), fenced: (reduce ([.[] | select(.text | test("^\\S")) | .text | split("\n")[0] | sub("^```"; "") | gsub("^\\s+|\\s*$"; "") | if . == "" then "_unnamed" else . end])[] as $l ({}; .[$l] += 1))}}'
+#
+# Aggregate stats (single line):
+# ast-grep scan --json --config "${D}/../scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml" --rule "${D}/../scripts/rules/find-all-code-blocks.yml" "${SCOPE}" | jq -c '{stats: {indented: ([.[] | select(.text | test("^\\s"))] | length), _fenced: ([.[] | select(.text | test("^\\S"))] | length), fenced: (reduce ([.[] | select(.text | test("^\\S")) | .text | split("\n")[0] | sub("^```"; "") | gsub("^\\s+|\\s*$"; "") | if . == "" then "_unnamed" else . end])[] as $l ({}; .[$l] += 1))}}'
+# Output (aggregate): {"stats":{"indented":4,"_fenced":293,"fenced":{"bash":111,"markdown":28,"_unnamed":62,"yaml":21,"diff":2,"python":6,"mermaid":8,"plantuml":1,"json":10,"java":6,"js":2,"javascript":16,"text":6,"xml":2,"`markdown":1,"groovy":11}}}

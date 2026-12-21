@@ -1,0 +1,28 @@
+# ============================================================================
+# sgconfig.yml — ast-grep config for the link analyzer (markdown-inline-links)
+#
+# Registers the forked `tree-sitter-markdown-text` grammar as the ast-grep
+# custom language `markdowntext` and points the rule engine at ./rules.
+#
+# `libraryPath` is resolved by ast-grep RELATIVE TO THIS FILE, so the grammar
+# library is reused from the skill's existing toolkit instead of shipping a
+# second copy:
+#   ../tree-sitter-markdown-tools/libtree-sitter-markdown.so
+#
+# This config is used ONLY by markdown-inline-links. The reference resolver
+# uses sgconfig.markdowntext.yml (rules-resolver/) and the code-block operations
+# keep using ../tree-sitter-markdown-tools/sgconfig.markdowntext.yml.
+#
+# VENDORED COPY of
+# rea-code-metrics/scripts/markdown-metrics/sgconfig.yml (only libraryPath
+# adapted to the local grammar toolkit).
+# ============================================================================
+
+ruleDirs:
+  - rules
+
+customLanguages:
+  markdowntext:
+    libraryPath: ../tree-sitter-markdown-tools/libtree-sitter-markdown.so
+    extensions: [md, markdown]
+    languageSymbol: tree_sitter_markdown

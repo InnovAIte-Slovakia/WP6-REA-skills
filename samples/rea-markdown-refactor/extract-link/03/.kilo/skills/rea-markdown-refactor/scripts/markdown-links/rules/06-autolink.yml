@@ -1,0 +1,5 @@
+id: autolink
+language: markdowntext
+severity: hint
+rule:
+  kind: autolink

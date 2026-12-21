@@ -1,0 +1,21 @@
+# Fenced code blocks whose language identifier is `bash`.
+#
+# Uses a `regex` filter on the `language` node child of fenced_code_block.
+# `regex` (sibling of `kind`) matches the node's text reliably for leaf tokens.
+#
+# Runs against the custom `markdowntext` grammar (fork of
+# tree-sitter-markdown-text, v1.3.0) instead of ast-grep's built-in `markdown`.
+# This is the FINAL/only grammar used. Loaded with the config in
+# ./tree-sitter-markdown-tools/sgconfig.markdowntext.yml.
+id: find-bash-blocks
+language: markdowntext
+rule:
+  kind: fenced_code_block
+  has:
+    kind: language
+    regex: ^bash$
+    stopBy: end
+
+# Per-file bash block count:
+# ast-grep scan --json --config "${D}/../scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml" --rule "${D}/../scripts/rules/find-bash-blocks.yml" "${SCOPE}" | jq -c '[.[] | {file, text}] | group_by(.file) | .[] | {file: .[0].file, bash_blocks: length}'
+

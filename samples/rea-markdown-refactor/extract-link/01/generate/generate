@@ -1,0 +1,128 @@
+#! /bin/bash
+##
+## generate — regenerate the after_agent_* folders for the extract-link sample
+## (profile A, LLM).
+##
+## Validates the rea-markdown-refactor skill: converts inline markdown links
+## [text](url) in ../before/sample.md to reference-style links [text][ref] with
+## definitions at the bottom of the file (no duplicate link entries).
+##
+## Variants are defined by the `after` function: <agent> <model_name> <model_id>
+## <skills on|off> <memory on|off>. Folder name:
+## after_agent_<agent>_model_<model>_skills_<skills>[_memory_<on|off>] — the
+## _memory_ suffix is added only for the skill agent (rea); code/mini (skills_off)
+## have no memory dimension. Memory is a first-class run option (doc 8.8).
+##
+## Before each run the before/ folder is restored with `git restore` so the LLM
+## can never corrupt the source fixtures.
+##
+## Run: `bash generate`. Validate: `bash ../test/run.sh`.
+## Requires: git, kilo
+##
+## AI Marking: Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+##
+
+c="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+decolorize() { stdbuf -oL sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g"; }
+d=$(date -u +"%Y-%m-%dT%H-%M-%SZ")
+
+dd() {
+    echo "This is test #$(($(date +%s)*1000)):"
+}
+
+# Parameters: agent, model_name, model_id, skills (on/off), memory (on/off)
+after() {
+    local agent="$1"
+    local model_name="$2"
+    local model_id="$3"
+    local skills="$4"
+    local memory="$5"
+
+    local folder_name="after_agent_${agent}_model_${model_name}_skills_${skills}"
+    # memory is a first-class dimension (doc 8.8), meaningful only for the skill agent;
+    # off (default) — suffix omitted; only _memory_on is explicit
+    if [[ "$agent" == "rea" ]]; then
+        [[ "$memory" == "on" ]] && folder_name="${folder_name}_memory_on"
+    fi
+
+    local log_file="$c/logs/${folder_name}.$d.log"
+    local output_dir="$c/../$folder_name"
+
+    git restore "samples/rea-markdown-refactor/extract-link/01/before/"
+
+    rm -rf "$output_dir"
+
+    local prompt
+    prompt="
+$(dd)
+
+Perform extract-link refactoring on the markdown file:
+samples/rea-markdown-refactor/extract-link/01/before/sample.md
+
+Convert inline markdown links [text](url) to reference-style links [text][ref]
+with definitions at the bottom of the file. Do not make duplicit link entries.
+Do not modify original file !
+
+"
+
+    local permission_json="{}"
+
+    case "$skills" in
+        off)
+            permission_json=$(printf '{"agent":{"%s":{"permission":{"skill":"deny"}}}}' "$agent")
+            ;;
+        on)
+            if [[ "$memory" == "off" ]]; then
+                # memory off → block memory read+write (doc 8.8 default)
+                permission_json=$(printf '{"agent":{"%s":{"permission":{"read":{".rea-memory/**":"deny"},"edit":{".rea-memory/**":"deny"}}}}}' "$agent")
+            else
+                # memory on → use skill memory for guidance
+                prompt="$prompt
+
+Use markdown refactoring skills if available, read memory for guidance."
+            fi
+            ;;
+    esac
+
+    prompt="$prompt
+
+Save the refactored file to folder:
+$output_dir/"
+
+    if [[ "$permission_json" == "{}" ]]; then
+        echo "$prompt" | kilo run --agent "$agent" --model "$model_id"
+    else
+        echo "$prompt" | KILO_CONFIG_CONTENT="$permission_json" kilo run --agent "$agent" --model "$model_id"
+    fi 2>&1 | decolorize | tee "$log_file"
+}
+
+# ---------------------------------------------------------------- main
+# Only run when executed directly, never when sourced by the test harness.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+
+mkdir -p "$c/logs"
+
+# Usage: after <agent> <model_name> <model_id> <skills> <memory>
+# memory: on | off
+
+# Retired model ids (absent from `kilo models`) — their arms are archived in
+# ../legacy/ and are no longer targeted here, so the wipe in `after()` can never
+# destroy the archive (§8 rule 2, A.6; see ../legacy/README.md):
+#   minimax-m2.5     -> after_agent_mini_model_minimax_skills_off
+#   qwen3-coder-next -> after_agent_mini_model_qwen_coder_skills_off
+# after code minimax gti-litellm/minimax-m2.5 off off
+# after rea minimax gti-litellm/minimax-m2.5 on off
+# after rea minimax gti-litellm/minimax-m2.5 on on
+# after mini minimax gti-litellm/minimax-m2.5 off off
+
+# minimal agent variants - no skill (skills_off); live model ids only
+( after mini Gemma4-31b gti-litellm/Gemma4-31b off off ) & p1=$!
+( after mini Mistral gti-litellm/Mistral-Small-3.2-24B-Instruct off off ) & p2=$!
+# after mini qwen3.8-flash-next gti-litellm/qwen3.8-flash-next off off
+
+wait "$p1" || echo "ARM FAILED: mini Gemma4-31b"
+wait "$p2" || echo "ARM FAILED: mini Mistral"
+
+echo "done: LLM variants finished (see generate/logs/)"
+
+fi

@@ -1,0 +1,16 @@
+id: image-collapsed-shortcut
+language: markdowntext
+severity: hint
+rule:
+  all:
+    - kind: image
+    - has:
+        kind: link_label
+        nthChild: 1
+    - not:
+        has:
+          kind: link_destination
+    - not:
+        has:
+          kind: link_label
+          nthChild: 2

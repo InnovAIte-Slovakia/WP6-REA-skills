@@ -1,0 +1,7 @@
+id: def-title
+language: markdowntext
+severity: hint
+rule:
+  kind: link_title
+  inside:
+    kind: link_reference_definition

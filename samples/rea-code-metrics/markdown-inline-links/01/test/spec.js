@@ -10,7 +10,7 @@
 // Layer 2 — [FEATURE] pins: hand-typed truths (code blocks, undefined labels,
 //           grammar adjacency) that a golden regeneration can never overwrite.
 //
-// Run: cd samples && npx mocha rea-code-metrics/markdown-inline-links/01/test/spec.js
+// Run: npx mocha samples/rea-code-metrics/markdown-inline-links/01/test/spec.js
 
 const assert = require('assert');
 const fs = require('fs');

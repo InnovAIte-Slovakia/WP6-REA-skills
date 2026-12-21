@@ -1,0 +1,15 @@
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/03.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 3,
+  "pipeline_end_line": 6,
+  "pipeline_stats": {
+    "components": 9,
+    "loc": 4,
+    "components_per_loc": 2.25,
+    "shape": "LxC",
+    "shape_dim": "4x3",
+    "symmetry": 0.63,
+    "cv": 0.37
+  }
+}

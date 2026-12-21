@@ -73,20 +73,17 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     # Run all LLM variants in parallel (convention samples/README.md
     # 8.2): one background job per arm, each logging to its own file; the
     # pid-based wait reports dead arms (a bare `wait` is forbidden — it hides
-    # them). Comment a line out to skip.
-    ( run_variant rea minimax minimax-m2.5 ) & p1=$!
-    ( run_variant code minimax minimax-m2.5 ) & p2=$!
-    ( run_variant rea deepseek-v4.1-flash deepseek-v4.1-flash ) & p3=$!
-    ( run_variant code deepseek-v4.1-flash deepseek-v4.1-flash ) & p4=$!
-    ( run_variant rea glm glm-5.3-flash ) & p5=$!
-    ( run_variant code glm glm-5.3-flash ) & p6=$!
+    # them). The retired `minimax-m2.5` id (absent from `kilo models`) is NOT
+    # run — its committed arms live in ../legacy/ (convention §8 rule 2, A.6).
+    ( run_variant rea deepseek-v4.1-flash deepseek-v4.1-flash ) & p1=$!
+    ( run_variant code deepseek-v4.1-flash deepseek-v4.1-flash ) & p2=$!
+    ( run_variant rea glm glm-5.3-flash ) & p3=$!
+    ( run_variant code glm glm-5.3-flash ) & p4=$!
 
-    wait "$p1" || echo "ARM FAILED: rea minimax"
-    wait "$p2" || echo "ARM FAILED: code minimax"
-    wait "$p3" || echo "ARM FAILED: rea deepseek-v4.1-flash"
-    wait "$p4" || echo "ARM FAILED: code deepseek-v4.1-flash"
-    wait "$p5" || echo "ARM FAILED: rea glm"
-    wait "$p6" || echo "ARM FAILED: code glm"
+    wait "$p1" || echo "ARM FAILED: rea deepseek-v4.1-flash"
+    wait "$p2" || echo "ARM FAILED: code deepseek-v4.1-flash"
+    wait "$p3" || echo "ARM FAILED: rea glm"
+    wait "$p4" || echo "ARM FAILED: code glm"
 
     echo "done: all LLM variants finished (see generate/logs/)"
 fi

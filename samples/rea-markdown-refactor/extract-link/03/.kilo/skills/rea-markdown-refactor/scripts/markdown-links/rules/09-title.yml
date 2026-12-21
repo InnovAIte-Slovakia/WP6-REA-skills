@@ -1,0 +1,5 @@
+id: title
+language: markdowntext
+severity: hint
+rule:
+  kind: link_title

@@ -1,0 +1,5 @@
+id: count-shortcut
+language: markdowntext
+severity: hint
+rule:
+  kind: shortcut_link

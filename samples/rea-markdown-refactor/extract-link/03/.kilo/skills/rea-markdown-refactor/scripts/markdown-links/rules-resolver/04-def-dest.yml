@@ -1,0 +1,7 @@
+id: def-dest
+language: markdowntext
+severity: hint
+rule:
+  kind: link_destination
+  inside:
+    kind: link_reference_definition

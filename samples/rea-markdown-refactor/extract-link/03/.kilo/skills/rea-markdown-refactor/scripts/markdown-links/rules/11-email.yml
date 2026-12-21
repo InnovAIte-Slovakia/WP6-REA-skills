@@ -1,0 +1,5 @@
+id: email
+language: markdowntext
+severity: hint
+rule:
+  kind: email

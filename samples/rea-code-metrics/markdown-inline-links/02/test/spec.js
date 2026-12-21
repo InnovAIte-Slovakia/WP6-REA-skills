@@ -15,7 +15,7 @@
 // Layer 2 — [FIX #134] pins: hand-typed definition facts + byte-slice truths +
 //           mode isolation/precedence, immune to golden regeneration.
 //
-// Run: cd samples && npx mocha rea-code-metrics/markdown-inline-links/02/test/spec.js
+// Run: npx mocha samples/rea-code-metrics/markdown-inline-links/02/test/spec.js
 //
 // Generated/modified by AI Kilo Code 7.8.18-gratex-027, used model gti-litellm/mimo-2.6-flash
 

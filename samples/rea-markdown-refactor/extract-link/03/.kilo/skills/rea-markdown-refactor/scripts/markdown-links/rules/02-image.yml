@@ -1,0 +1,5 @@
+id: count-image
+language: markdowntext
+severity: hint
+rule:
+  kind: image

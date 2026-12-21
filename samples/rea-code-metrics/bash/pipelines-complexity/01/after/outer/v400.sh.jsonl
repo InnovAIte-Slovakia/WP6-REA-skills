@@ -1,0 +1,105 @@
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 5,
+  "pipeline_end_line": 6,
+  "pipeline_stats": {
+    "components": 3,
+    "loc": 2,
+    "components_per_loc": 1.5,
+    "shape": "LxC",
+    "shape_dim": "2x2",
+    "symmetry": 0.67,
+    "cv": 0.33
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 9,
+  "pipeline_end_line": 10,
+  "pipeline_stats": {
+    "components": 4,
+    "loc": 2,
+    "components_per_loc": 2,
+    "shape": "LxC",
+    "shape_dim": "2x3",
+    "symmetry": 0.5,
+    "cv": 0.5
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 13,
+  "pipeline_end_line": 14,
+  "pipeline_stats": {
+    "components": 4,
+    "loc": 2,
+    "components_per_loc": 2,
+    "shape": "LxC",
+    "shape_dim": "2x2",
+    "symmetry": 1,
+    "cv": 0
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 17,
+  "pipeline_end_line": 18,
+  "pipeline_stats": {
+    "components": 5,
+    "loc": 2,
+    "components_per_loc": 2.5,
+    "shape": "LxC",
+    "shape_dim": "2x3",
+    "symmetry": 0.8,
+    "cv": 0.2
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 21,
+  "pipeline_end_line": 23,
+  "pipeline_stats": {
+    "components": 4,
+    "loc": 3,
+    "components_per_loc": 1.33,
+    "shape": "LxC",
+    "shape_dim": "3x2",
+    "symmetry": 0.65,
+    "cv": 0.35
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 26,
+  "pipeline_end_line": 28,
+  "pipeline_stats": {
+    "components": 5,
+    "loc": 3,
+    "components_per_loc": 1.67,
+    "shape": "LxC",
+    "shape_dim": "3x3",
+    "symmetry": 0.43,
+    "cv": 0.57
+  }
+}
+{
+  "file": "samples/rea-code-metrics/bash/pipelines-complexity/01/before/v400.sh",
+  "is_nested": 0,
+  "pipeline_start_line": 31,
+  "pipeline_end_line": 34,
+  "pipeline_stats": {
+    "components": 6,
+    "loc": 4,
+    "components_per_loc": 1.5,
+    "shape": "LxC",
+    "shape_dim": "4x3",
+    "symmetry": 0.42,
+    "cv": 0.58
+  }
+}

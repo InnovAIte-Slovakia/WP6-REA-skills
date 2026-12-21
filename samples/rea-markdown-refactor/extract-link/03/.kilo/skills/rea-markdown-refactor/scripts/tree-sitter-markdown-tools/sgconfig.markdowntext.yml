@@ -1,0 +1,37 @@
+# ============================================================================
+# sgconfig.markdowntext.yml — ast-grep config for the custom Markdown grammar
+#
+# Registers the forked `tree-sitter-markdown-text` grammar as the ast-grep
+# custom language `markdowntext` and points the rule engine at ../rules
+# (this skill's scripts/rules/ — find-*.yml), relative to THIS file.
+#
+# NOTE ON THE NAME `markdowntext`:
+# The name is arbitrary (it is only a label used in `--lang` / `language:`),
+# but ast-grep validates it through the `ignore` crate, which requires the
+# custom-language key to contain ONLY letters and digits. A "prettier" name
+# like `markdown_text` or `markdown-text` crashes ast-grep with
+# "file pattern must compile: InvalidDefinition" (underscore / hyphen are not
+# alphanumeric). Hence the glued-together lowercase `markdowntext`.
+# ============================================================================
+
+# Samples
+#   ast-grep run --config .kilo/skills/rea-markdown-refactor/scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml --lang markdowntext -k fenced_code_block .
+#   find *.md | jq -Rc '{file: ., language: "markdowntext"}' | .kilo/skills/ast-grep/scripts/ast-grep run --config .kilo/skills/rea-markdown-refactor/scripts/tree-sitter-markdown-tools/sgconfig.markdowntext.yml
+
+ruleDirs:
+  - ../rules
+
+customLanguages:
+  markdowntext:
+    # `libraryPath` is resolved by ast-grep RELATIVE TO THIS sgconfig.yml file
+    # (verified on ast-grep 0.45.0), so the .so is looked up in THIS folder,
+    # not in the grammar repo and not in the cwd. As long as
+    # libtree-sitter-markdown.so sits in the same directory as this file, no
+    # edit is needed no matter where this folder is placed inside rea-skills.
+    #
+    # >>> ONLY edit this if, inside rea-skills, you want to load a .so built /
+    #     kept in a DIFFERENT shared location - then put that path here
+    #     (absolute, or relative to this file). <<<
+    libraryPath: libtree-sitter-markdown.so
+    extensions: [md, markdown]
+    languageSymbol: tree_sitter_markdown

@@ -22,7 +22,7 @@
 //     so if the two grammars ever agree on something the spec says is wrong,
 //     that is caught here.
 //
-// Run: cd samples && npm test -- --grep "tree-sitter-markdown-tools"
+// Run: npx mocha samples/rea-code-metrics/tree-sitter-markdown-tools/01/test/spec.js
 //
 // Generated/modified by AI Kilo Code 7.8.18-gratex-027, used model gti-litellm/deepseek-v4.1-flash (earlier revisions: gti-litellm/mimo-2.6-flash)
 

@@ -1,0 +1,64 @@
+#!/bin/bash
+## Extract bash code blocks from markdown into a line-preserved shell script
+##
+## Finds fenced bash code blocks via ast-grep and emits a SH file where code
+## lines stay at their original markdown line positions (everything else is
+## blanked), so shellcheck output maps directly to the source markdown.
+## Uses the custom `markdowntext` grammar (tree-sitter-markdown-text fork,
+## v1.3.0) via ./tree-sitter-markdown-tools/sgconfig.markdowntext.yml.
+##
+## Version: 1.0
+##
+## Inputs:
+##   1 markdown file path (.md) containing fenced bash code blocks
+##
+## Outputs:
+##   SH text on stdout: blank lines for non-code, code at original positions
+##   echo "hello from block 1"
+##
+## Usage:
+##     extract-bash-blocks <markdown-file> [> output.sh]
+##
+## Examples:
+##     extract-bash-blocks doc.md > doc.sh
+##     extract-bash-blocks doc.md | shellcheck -s bash -
+##     find . -name "*.md" -exec extract-bash-blocks {} \; | shellcheck -s bash -
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ] || [ "$#" -ne 1 ]; then
+    perl -ne "/^## ?/ && s/^## ?//g && print" "${BASH_SOURCE[0]}"
+    exit 1
+fi
+
+set -euo pipefail
+
+MD_FILE="$1"
+[[ -f "$MD_FILE" ]] || { echo "Error: file not found: $MD_FILE" >&2; exit 1; }
+
+
+# Resolve this script's directory to locate the rules file
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Use file-based rule from scripts/rules/ (co-located with this script) with
+# the custom `markdowntext` grammar (tree-sitter-markdown-tools in this dir).
+ast-grep scan --json \
+  --config "${SCRIPT_DIR}/tree-sitter-markdown-tools/sgconfig.markdowntext.yml" \
+  --rule "${SCRIPT_DIR}/rules/find-bash-blocks.yml" \
+  "$MD_FILE" \
+  | jq -r '
+      .[] |
+      .range.start.line as $start |
+      .text | sub("\n$"; "") | split("\n") as $lines |
+      ($lines | length) as $n |
+      $lines | to_entries[] |
+      (if .key == 0 or .key == ($n - 1) then "" else .value end) as $code |
+      "\(($start + .key))\t\($code)"' \
+  | awk '
+{
+    pos = index($0, "\t")
+    if (pos == 0) next
+    line_num = substr($0, 1, pos - 1) + 0
+    code = substr($0, pos + 1)
+    while (current_line < line_num) { print ""; current_line++ }
+    print code
+    current_line++
+}'

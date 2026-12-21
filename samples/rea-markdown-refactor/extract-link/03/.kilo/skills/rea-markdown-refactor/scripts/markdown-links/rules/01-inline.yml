@@ -1,0 +1,5 @@
+id: inline
+language: markdowntext
+severity: hint
+rule:
+  kind: inline_link

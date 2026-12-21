@@ -1,0 +1,13 @@
+# Scaffold config and lazily-created tooling output only.
+# The skill under skills/ is a COPY of the canonical skills/ tree (docs + scripts);
+# its package.json/package-lock.json MUST stay tracked — only .kilo-root locks are ignored.
+node_modules
+__pycache__/
+*.py[cod]
+libtree-sitter-markdown.so
+/package.json
+/package-lock.json
+/pnpm-lock.yaml
+/bun.lock
+/yarn.lock
+agent-manager.json

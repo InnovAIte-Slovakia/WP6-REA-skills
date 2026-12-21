@@ -1,0 +1,131 @@
+#! /bin/bash
+##
+## generate — regenerate the after_* folders for the extract-link 02 sample
+## (profile A, LLM; samples/README.md §5, §8).
+##
+## Sample 02 is the complex link scenario for the AST-driven extract-link:
+## full/collapsed/shortcut references, images, autolinks, and link-shaped
+## decoys inside code blocks / inline code. The LLM converts inline links to
+## references without touching the non-convertible forms; rea arms run with
+## the upgraded skill (AST analyzer in references/extract-link.md).
+##
+## Arms (same shape as rea-bash-refactor/format-long-strings/01):
+##   a) after_agent_code_model_deepseek-v4.1-flash_skills_off   — skills blocked
+##   b) after_agent_rea_model_deepseek-v4.1-flash_skills_on     — skill on, memory off
+##   c) after_agent_rea_model_deepseek-v4.1-flash_skills_on_memory_on
+## The retired minimax-m2.5 twins of all three arms are archived in ../legacy/
+## (§8 rule 2, A.6 — see ../legacy/README.md).
+## Arms run in parallel subshells; a dead arm is reported, not silent (§8.2).
+## Transcripts land in generate/logs/ and MUST NOT be committed (§8.1).
+##
+## Run a subset: comment out the unneeded `( run_variant ... ) &` blocks in
+## the run section at the bottom.
+##
+## Fixture protection is enforced by the permission overlay, not by cleanup:
+## every arm's KILO_CONFIG_CONTENT denies edits under samples/**/before/**, so
+## a stray edit fails at the permission layer before it can damage the input.
+##
+## Run:      bash generate
+## Validate: bash ../test/run.sh
+## Requires: git, kilo
+##
+## AI Marking: Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+##
+
+set -uo pipefail
+
+CASE_REL="samples/rea-markdown-refactor/extract-link/02"
+
+c="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd -P )"
+d=$(date -u +"%Y-%m-%dT%H-%M-%SZ")
+
+decolorize() { stdbuf -oL sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g"; }
+
+# Convention §8 rule 4: every LLM arm's prompt starts with a millisecond
+# epoch stamp so the transcript in generate/logs/ anchors to its run.
+dd() { printf '#%s:\n' "$(date +%s%3N)"; }
+
+# ---------------------------------------------------------------------------
+# PROMPT / PROMPT_NO_MEMORY / PROMPT_LOAD_SKILL
+# ---------------------------------------------------------------------------
+PROMPT="$(cat <<EOF
+Perform extract-link refactoring on the markdown file:
+$CASE_REL/before/sample.md
+
+Convert inline markdown links [text](url) to reference-style links [text][ref]
+with definitions at the bottom of the file (extend the existing definition
+block). Do not make duplicate link entries.
+Leave everything else unchanged: images, autolinks, existing reference links,
+and anything inside code blocks or inline code. Do not modify original file !
+EOF
+)"
+
+PROMPT_NO_MEMORY="$(printf '%s\n\n%s\n' "$PROMPT" 'STRICTLY FORBIDDEN: do NOT use skill memory (.memory, .rea-memory). You must not read, list, glob, grep, find, cat, or otherwise access ANY file under .memory or .rea-memory — neither with file tools nor with bash. No recalling past sessions, no memory lookup, no skill-memory step. Solve the task ONLY from the skill references and the file under '"$CASE_REL"'/before/.')"
+
+PROMPT_LOAD_SKILL="$(printf '%s\n\n%s\n' "$PROMPT" 'Use markdown refactoring skills if available, read memory for guidance.')"
+
+# ---------------------------------------------------------------------------
+# arm runner
+# ---------------------------------------------------------------------------
+# $1 agent (code|rea), $2 model-token, $3 model-id, $4 skills(on|off), $5 memory(on|off) — §6
+run_variant() {
+    local agent="$1" model_token="$2" model_id="$3" skills="$4" memory="$5"
+
+    local v="after_agent_${agent}_model_${model_token}_skills_${skills}"
+    # memory is a first-class run option (§6); off (default) omits the suffix —
+    # meaningful only for the skill agent (rea); code has no memory dimension
+    if [[ "$agent" == "rea" && "$memory" == "on" ]]; then
+        v="${v}_memory_on"
+    fi
+
+    local after="$c/../$v"
+    local log="$c/logs/$v.$d.log"
+
+    rm -rf "$after"                # §8 rule 1: wipe before run, crash => empty arm
+    mkdir -p "$after"
+
+    local prompt="$PROMPT" cfg="{}"
+    if [[ "$agent" == "code" ]]; then
+        cfg='{"agent":{"code":{"permission":{"skill":"deny","read":{"samples/**/after_*/**":"deny","samples/**/after_manual/**":"deny","samples/**/test/**":"deny","samples/**/generate/**":"deny",".kilo/skills/**":"deny","skills/**":"deny",".memory/**":"deny",".rea-memory/**":"deny"},"edit":{"samples/**/before/**":"deny"}}}}}'
+    elif [[ "$memory" == "off" ]]; then
+        prompt="$PROMPT_NO_MEMORY"
+        cfg='{"agent":{"rea":{"permission":{"read":{"samples/**/after_*/**":"deny","samples/**/after_manual/**":"deny","samples/**/test/**":"deny","samples/**/generate/**":"deny",".memory/**":"deny",".rea-memory/**":"deny"},"edit":{"samples/**/before/**":"deny",".memory/**":"deny",".rea-memory/**":"deny"}}}}}'
+    else
+        prompt="$PROMPT_LOAD_SKILL"
+        cfg='{"agent":{"rea":{"permission":{"read":{"samples/**/after_*/**":"deny","samples/**/after_manual/**":"deny","samples/**/test/**":"deny","samples/**/generate/**":"deny"},"edit":{"samples/**/before/**":"deny"}}}}}'
+    fi
+
+    prompt="$prompt
+
+Save the refactored file to folder:
+$after/"
+
+    printf '%s\n' "$(dd)" "$prompt" | KILO_CONFIG_CONTENT="$cfg" kilo run --auto \
+        --agent "$agent" --model "$model_id" 2>&1 | decolorize | tee "$log"
+}
+
+# ---------------------------------------------------------------------------
+# run (only when executed directly, never when sourced by the test harness)
+# ---------------------------------------------------------------------------
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+
+    mkdir -p "$c/logs"
+
+    # Usage: run_variant <agent> <model-token> <model-id> <skills> <memory> — §6
+    # minimax-m2.5 is retired (absent from `kilo models`): its three arms live in
+    # ../legacy/ and this generator no longer targets their folder names, so the
+    # wipe below can never destroy the archive (§8 rule 2, A.6; see
+    # ../legacy/README.md).
+
+    ( run_variant code deepseek-v4.1-flash gti-litellm/deepseek-v4.1-flash off off ) & p1=$!
+    ( run_variant rea deepseek-v4.1-flash gti-litellm/deepseek-v4.1-flash on off ) & p2=$!
+    ( run_variant rea deepseek-v4.1-flash gti-litellm/deepseek-v4.1-flash on on ) & p3=$!
+
+    # §8.2: one named wait per started arm — a bare wait is forbidden
+    wait "$p1" || echo "ARM FAILED: after_agent_code_model_deepseek-v4.1-flash_skills_off"
+    wait "$p2" || echo "ARM FAILED: after_agent_rea_model_deepseek-v4.1-flash_skills_on"
+    wait "$p3" || echo "ARM FAILED: after_agent_rea_model_deepseek-v4.1-flash_skills_on_memory_on"
+
+    echo "done: LLM variants finished (see generate/logs/, validate with ../test/run.sh)"
+
+fi

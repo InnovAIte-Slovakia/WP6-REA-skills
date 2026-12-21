@@ -1,0 +1,339 @@
+#!/usr/bin/env node
+/*
+## Removes every markdown link whose destination is relative and does not exist
+## on disk: unwraps it to its visible text (or drops the whole construct with
+## --drop-text), and prunes reference definitions only where this run owns them
+## (their usages were removed, or their own relative target is broken) — a
+## pre-existing orphan with a healthy/external target belongs to #102.
+## Idempotent.
+##
+## Useful when docs are copied out of the repo or published standalone —
+## relative links then 404 silently, and pruning beats shipping dead links.
+## Detection is AST-based (markdown-inline-links), never regex: code blocks are
+## excluded by the analyzer; external/absolute links, anchors and dangling labels
+## are reported as skipped, never removed. Edits are spliced by byteOffset, so
+## tabs and multibyte text stay byte-identical outside the touched constructs.
+##
+## Version: 1.2
+##
+## Inputs:
+##   One or more markdown file paths (glob-expanded by the shell, e.g. *.md).
+##   Link targets are resolved against each document's own directory; existence
+##   is checked on disk (case-sensitive, symlinks followed, directories count
+##   as existing).
+##
+## Outputs:
+##   Rewrites the input files in place (default). --dry-run writes nothing.
+##   Text output — one line per action plus a per-file summary:
+##     REMOVE doc.md:12:3 inline_link [t](missing.md) -> t
+##     SKIP doc.md:9:14 inline_link [a](#s) -> (anchor)
+##     doc.md: 3 removed, 2 skipped
+##   --json prints an array, one object per file:
+##     {"file":"doc.md","removals":[{"line":3,"col":1,"kind":"inline_link",
+##       "raw":"[t](missing.md)","url":"missing.md","replacement":"t",
+##       "byteOffset":{"start":20,"end":36}}],"skipped":[...]}
+##   Note: exit code is 1 if any input file could not be read, 0 otherwise.
+##
+## Usage:
+##     remove-broken-links [--dry-run] [--drop-text] [--json] <file.md> [...]
+##
+## Examples:
+##     remove-broken-links --dry-run doc.md           # preview, writes nothing
+##     remove-broken-links --dry-run --json doc.md    # structured report
+##     remove-broken-links --drop-text doc.md         # delete labels too
+##     remove-broken-links *.md                       # apply in place
+##
+## Depends on:
+##     - node >= 20
+##     - ../markdown-links/markdown-inline-links (the AST link analyzer) and its
+##       grammar toolkit — see ../markdown-links/README.md
+##
+# This help string was: hand-written, following rea-document-code-node-cli-selfdoc
+# Generated/modified by AI Kilo Code 7.8.18-gratex-027, used model gti-litellm/deepseek-v4.1-flash
+# (earlier revisions: gti-litellm/mimo-2.6-flash)
+#
+*/
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const TOOL_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ANALYZER = path.join(TOOL_DIR, 'markdown-links', 'markdown-inline-links');
+
+const SCHEME_RE = /^[A-Za-z][A-Za-z0-9+.-]*:/;
+const REF_KINDS = new Set(['full_reference_link', 'collapsed_reference_link', 'shortcut_link']);
+
+// normalizeLabel(text): CommonMark 0.30 §6.2 — brackets stripped, whitespace
+// collapsed, Unicode case fold approximation. Mirrors resolver.mjs so usage
+// labels line up with the normalizedLabel on --definitions records.
+function normalizeLabel(text) {
+  let s = String(text);
+  if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
+  s = s.trim();
+  s = s.replace(/[ \t\r\n]+/g, ' ');
+  return s.toLowerCase().toUpperCase();
+}
+
+// classify(url): {skip: reason} when the URL is out of scope, or {target: p}
+// with the fragment/query stripped and percent-decoded relative path.
+function classify(url) {
+  if (SCHEME_RE.test(url)) return { skip: 'external-scheme' };
+  if (url.startsWith('//')) return { skip: 'protocol-relative' };
+  if (url.startsWith('#')) return { skip: 'anchor' };
+  let p = url.split('#')[0].split('?')[0];
+  try {
+    p = decodeURIComponent(p);
+  } catch {
+    return { skip: 'undecodable' };
+  }
+  if (path.isAbsolute(p)) return { skip: 'absolute-path' };
+  return { target: p };
+}
+
+// isRefStyle(rec): does this occurrence consume a reference definition?
+// Reference images have no `](` in their raw; inline images do.
+function isRefStyle(rec) {
+  return REF_KINDS.has(rec.kind) || (rec.kind === 'image' && !rec.raw.includes(']('));
+}
+
+// extractBalanced(s, from): the `[...]` slice starting at s[from] (brackets
+// included) with bracket-depth counting that honors backslash escapes and
+// backtick code spans. Returns null when unbalanced.
+function extractBalanced(s, from) {
+  let depth = 0;
+  let i = from;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch === '`') {
+      let j = i;
+      while (j < s.length && s[j] === '`') j++;
+      const ticks = s.slice(i, j);
+      const close = s.indexOf(ticks, j);
+      if (close === -1) return null;
+      i = close + ticks.length;
+      continue;
+    }
+    if (ch === '[') depth++;
+    else if (ch === ']') {
+      depth--;
+      if (depth === 0) return s.slice(from, i + 1);
+    }
+    i++;
+  }
+  return null;
+}
+
+function inner(group) {
+  return group && group.length >= 2 ? group.slice(1, -1) : null;
+}
+
+// refLabelOf(rec): the DEFINITION label this occurrence resolves against.
+// For full_reference_link / full reference images the record's `label` is the
+// VISIBLE text (`[text][ref]`), not the reference label — the ref label lives
+// in raw's second bracket group, so it has to be re-extracted.
+function refLabelOf(rec) {
+  const raw = rec.raw;
+  if (rec.kind === 'full_reference_link' || (rec.kind === 'image' && raw.includes(']['))) {
+    const first = extractBalanced(raw, raw.indexOf('['));
+    if (!first) return null;
+    const second = extractBalanced(raw, raw.indexOf('[', first.length));
+    const ref = second ? inner(second) : '';
+    if (ref) return ref;
+    // `[text][]` collapses onto the visible text / alt label
+    return inner(first);
+  }
+  if (rec.kind === 'image' && !raw.includes('](')) {
+    // `![alt]` shortcut image: resolves against the alt label
+    return inner(extractBalanced(raw, 1));
+  }
+  if (REF_KINDS.has(rec.kind)) {
+    // collapsed `[t][]` and shortcut `[t]`: label IS the reference label
+    return rec.label;
+  }
+  return null;
+}
+
+// linePrefix(buf, start): the raw text from the start of the line up to the
+// construct.
+function linePrefix(buf, start) {
+  let i = start - 1;
+  while (i >= 0 && buf[i] !== 0x0a) i--;
+  return buf.subarray(i + 1, start);
+}
+
+// fillsLine(buf, start, end): the construct may be removed WITH its line only
+// when the line holds nothing else — only whitespace and/or list/quote markers
+// (`- `, `> `, `1. `) before it, only whitespace after it. A marker alone must
+// not survive as a husk line; conversely, a marker (or an emphasis `**`) must
+// NOT be eaten when text follows the construct on the same line. The trailing
+// `[ \t]+` after a marker is deliberate: without it `**` would read as two
+// list markers.
+function fillsLine(buf, start, end) {
+  const prefix = linePrefix(buf, start).toString('utf8');
+  if (!/^(?:[ \t]*(?:[-*+]|\d+[.)]|>)[ \t]+)*[ \t]*$/.test(prefix)) return false;
+  const rest = buf.subarray(end);
+  const nl = rest.indexOf(0x0a);
+  const tail = (nl === -1 ? rest : rest.subarray(0, nl)).toString('utf8');
+  return /^[ \t\r]*$/.test(tail);
+}
+
+// defTargetBroken(def, file): the definition's OWN destination is relative and
+// missing on disk. Non-relative destinations (external, anchor, absolute, ...)
+// are never "broken" from our perspective — they belong to other operations.
+function defTargetBroken(def, file) {
+  const c = classify(def.url || '');
+  if (c.skip) return false;
+  return !existsSync(path.resolve(path.dirname(file), c.target));
+}
+
+function analyze(file, extraArgs) {
+  const out = execFileSync(ANALYZER, [...extraArgs, '--json', file], { encoding: 'utf8' });
+  return JSON.parse(out);
+}
+
+// processFile: classify every occurrence and definition, return the report and
+// the byte edits (or apply them when `apply` is set).
+function processFile(file, { apply, dropText }) {
+  const buf = readFileSync(file); // throws on unreadable input
+  const occurrences = analyze(file, ['--unresolved']);
+  const definitions = analyze(file, ['--definitions']);
+
+  const removals = [];
+  const skipped = [];
+  const seenNorms = new Set();  // every reference-style occurrence, removed or not
+  const keptNorms = new Set();  // occurrences that SURVIVE (skipped or target exists)
+
+  // refNormOf(r): normalized definition label this occurrence consumes (null
+  // for inline links / autolinks, which never consume a definition).
+  const refNormOf = (r) => {
+    if (!isRefStyle(r)) return null;
+    const refLabel = refLabelOf(r);
+    return refLabel ? normalizeLabel(refLabel) : null;
+  };
+
+  for (const r of occurrences) {
+    const norm = refNormOf(r);
+    if (norm) seenNorms.add(norm);
+
+    if (r.resolved === false) {
+      skipped.push({ line: r.line, col: r.col, kind: r.kind, raw: r.raw, url: r.url || '', reason: 'unresolved' });
+      continue;
+    }
+    const c = classify(r.url);
+    if (c.skip) {
+      // the occurrence SURVIVES (external/anchor/... are never removed) — its
+      // definition must stay alive too, or we would break a kept link
+      if (norm) keptNorms.add(norm);
+      skipped.push({ line: r.line, col: r.col, kind: r.kind, raw: r.raw, url: r.url, reason: c.skip });
+      continue;
+    }
+    const onDisk = path.resolve(path.dirname(file), c.target);
+    if (existsSync(onDisk)) {
+      if (norm) keptNorms.add(norm);
+      continue;
+    }
+    const replacement = r.kind === 'image' || dropText ? '' : r.label;
+    removals.push({
+      line: r.line, col: r.col, kind: r.kind, raw: r.raw, url: r.url,
+      replacement, byteOffset: r.byteOffset,
+    });
+  }
+
+  // D3: remove a definition ONLY when we own the mess — either its usages
+  // existed and this run removed them all (seen but not kept), or the
+  // definition's own relative target is broken. A pre-existing orphan with a
+  // healthy/external target belongs to #102, not to this operation.
+  for (const d of definitions) {
+    if (keptNorms.has(d.normalizedLabel)) continue;
+    const orphanedByThisRun = seenNorms.has(d.normalizedLabel);
+    const ownTargetBroken = defTargetBroken(d, file);
+    if (!orphanedByThisRun && !ownTargetBroken) continue;
+    removals.push({
+      line: d.line, col: d.col, kind: d.kind, raw: d.raw, url: d.url,
+      replacement: '', byteOffset: d.byteOffset,
+    });
+  }
+
+  removals.sort((a, b) => a.byteOffset.start - b.byteOffset.start);
+
+  if (apply && removals.length > 0) {
+    let out = buf;
+    for (const e of [...removals].reverse()) {
+      let { start, end } = e.byteOffset;
+      // a fully removed construct that fills its line takes the WHOLE line —
+      // prefix (indentation or a list/quote marker) and line ending included —
+      // so no husk (`- `, stray indent) is left and nothing merges with the
+      // next line. Handles both \n and \r\n.
+      if (e.replacement === '' && fillsLine(buf, start, end)) {
+        let ls = start;
+        while (ls > 0 && buf[ls - 1] !== 0x0a) ls--;
+        start = ls;
+        if (buf[end] === 0x0a) end += 1;
+        else if (buf[end] === 0x0d && buf[end + 1] === 0x0a) end += 2;
+      }
+      out = Buffer.concat([out.subarray(0, start), Buffer.from(e.replacement, 'utf8'), out.subarray(end)]);
+    }
+    writeFileSync(file, out);
+  }
+
+  return { file, removals, skipped };
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('-h') || args.includes('--help')) {
+    const header = readFileSync(fileURLToPath(import.meta.url), 'utf8')
+      .match(/^## ?.*/gm)
+      .map((line) => line.replace(/^## ?/, ''))
+      .join('\n');
+    console.log(header);
+    process.exit(0);
+  }
+
+  let dryRun = false;
+  let dropText = false;
+  let jsonOutput = false;
+  const files = [];
+  for (const a of args) {
+    if (a === '--dry-run') dryRun = true;
+    else if (a === '--drop-text') dropText = true;
+    else if (a === '--json') jsonOutput = true;
+    else files.push(a);
+  }
+
+  if (files.length === 0) {
+    console.error('Usage: remove-broken-links [--dry-run] [--drop-text] [--json] <file.md> [...]');
+    process.exit(1);
+  }
+
+  const reports = [];
+  let readFailed = false;
+  for (const f of files) {
+    try {
+      reports.push(processFile(f, { apply: !dryRun, dropText }));
+    } catch (err) {
+      console.error(`Error reading file "${f}": ${err.message}`);
+      readFailed = true;
+    }
+  }
+
+  if (jsonOutput) {
+    console.log(JSON.stringify(reports, null, 2));
+  } else {
+    for (const r of reports) {
+      for (const m of r.removals) {
+        console.log(`REMOVE ${r.file}:${m.line}:${m.col} ${m.kind} ${m.raw} -> ${m.replacement}`);
+      }
+      for (const s of r.skipped) {
+        console.log(`SKIP ${r.file}:${s.line}:${s.col} ${s.kind} ${s.raw} -> (${s.reason})`);
+      }
+      console.log(`${r.file}: ${r.removals.length} removed, ${r.skipped.length} skipped`);
+    }
+  }
+
+  process.exitCode = readFailed ? 1 : 0;
+}
+
+main();

@@ -1,0 +1,232 @@
+#!/usr/bin/env bash
+#---------------------------------------------------------------------------------
+# generate — regenerate the after_agent_* folders of extract-link case 03
+# (profile A, LLM; samples/README.md §5, §8, §14).
+#
+# Isolated standalone scaffold (§14): every run uses this case's own .kilo/
+# (pinned models, agents, skill), the config walk is disabled, and a
+# KILO_CONFIG_CONTENT deny-all overlay exposes only the arm's own folder —
+# the samples/_template after_anti_cheat / after_final arm pattern.
+#
+# Prompt = the template's folder form (after_cheat / after_final: work on the
+# files in the arm's own folder, double-backtick-escaped ${AFTER}) carrying the
+# EXACT conversion wording of case 02; the skills_on arm additionally gets
+# case 02's memory-off text (§6 default; the pending-memory approval otherwise
+# hangs a non-interactive run).
+#
+# Arms — the live model ids of cases 01/02, verified against `kilo models`
+# before the wave (§8 rule 9); retired ids are NOT run (see ../legacy/):
+#   after_agent_mini_model_Gemma4-31b_skills_off
+#   after_agent_mini_model_Mistral_skills_off
+#   after_agent_rea_model_Gemma4-31b_skills_on
+#   after_agent_rea_model_Mistral_skills_on
+#   after_agent_code_model_deepseek-v4.1-flash_skills_off
+#   after_agent_rea_model_deepseek-v4.1-flash_skills_on
+# Agent convention (cases 01/02): skills_off = mini/code, skills_on = rea —
+# the folder's <agent> token is always the agent actually passed to `kilo run`.
+#
+# Each arm: wipe its folder (§8 rule 1), copy before/ into it, then one
+# `kilo run --auto` per arm in parallel with a pid-based wait (§8.2),
+# transcript to generate/logs/ beside the standalone session db (§14 f.6/7).
+# To run a subset, pass substrings of the arm names (template style: comment
+# out arm lines in the run block, or run `bash generate <substring> ...`).
+#
+# Run:      bash samples/rea-markdown-refactor/extract-link/03/generate/generate
+# Validate: cd samples && npx mocha rea-markdown-refactor/extract-link/03/test/spec.js
+# Requires: kilo, jq, git, sqlite3 (optional)
+#
+# Generated/modified by AI Kilo Code 7.8.40-gratex-029, used model gti-litellm/mimo-2.6-flash
+#---------------------------------------------------------------------------------
+set -o pipefail
+
+c="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+export SUITE_DIR="$(cd "$c/.." && pwd -P)"
+REA_ROOT="$(git -C "$c" rev-parse --show-toplevel 2>/dev/null)" || { echo "not a git repo" >&2; exit 1; }
+SAMPLE_DIR="${SUITE_DIR#"$REA_ROOT"/}"
+
+dd()  { echo "#$(($(date +%s)*1000)):"; }   # §8 rule 4: millisecond epoch stamp
+DD="$(date -u +"%Y-%m-%dT%H-%M-%SZ")"       # run stamp: log names + session titles
+decolorize() { stdbuf -oL sed -r "s/\x1B\[([0-9]{1,2}(;[0-9]{1,2})?)?[m|K]//g"; }
+
+#---------------------------------------------------------------------------------
+# §14: hermetic standalone scaffold — one config root (this case), no shared
+# daemon/db, absolute paths only (a relative KILO_CONFIG_DIR has been flaky).
+export KILO_NO_DAEMON=1
+export KILO_DISABLE_PROJECT_CONFIG=1
+export KILO_DB="$c/logs/kilo.db"
+export KILO_CONFIG_DIR="$SUITE_DIR/.kilo"
+
+#---------------------------------------------------------------------------------
+# §8 rule 9 — a retired id in a generator is a dead arm: verify every model id
+# of this wave against the case catalog BEFORE anything runs.
+MODELS=(
+    "gti-litellm/Gemma4-31b"
+    "gti-litellm/Mistral-Small-3.2-24B-Instruct"
+    "gti-litellm/deepseek-v4.1-flash"
+)
+kilo_models="$(kilo models 2>/dev/null || true)"
+dead=0
+for m in "${MODELS[@]}"; do
+    if ! printf '%s\n' "$kilo_models" | grep -qxF "$m"; then
+        echo "DEAD ARM: $m is not in the case model catalog (.kilo/kilo.jsonc)" >&2
+        dead=1
+    fi
+done
+[[ "$dead" == "0" ]] || exit 1
+
+#---------------------------------------------------------------------------------
+# Grammar toolkit (node_modules / libtree-sitter-markdown.so) is NOT a case
+# input: it is installed LAZILY BY THE SKILL itself — SKILL.md's setup block
+# (`cd skills/rea-markdown-refactor/scripts/tree-sitter-markdown-tools &&
+# npm install && bash build.sh`) runs on demand when an arm loads the skill and
+# the toolkit is absent (observed in wave 2026-12-20T17-12-36Z, Mistral arm).
+# Untracked + gitignored build output of that tooling run; generate neither
+# creates nor requires it (skills_off arms never need it).
+
+#---------------------------------------------------------------------------------
+# Case 02's texts, reused verbatim (the operation wording the sample was measured
+# with). The folder line replaces case 02's single-file path line — the
+# template's form: work on the files in this arm's own folder.
+PROMPT_BODY="$(cat <<'EOF'
+Convert inline markdown links [text](url) to reference-style links [text][ref]
+with definitions at the bottom of the file (extend the existing definition
+block). Do not make duplicate link entries.
+Leave everything else unchanged: images, autolinks, existing reference links,
+and anything inside code blocks or inline code. Do not modify original file !
+EOF
+)"
+
+# Case 02, PROMPT_NO_MEMORY — memory stays off (§6 default); without this line
+# the skill's pending-memory approval stalls a non-interactive `kilo run`.
+NO_MEMORY='STRICTLY FORBIDDEN: do NOT use skill memory (.memory, .rea-memory). You must not read, list, glob, grep, find, cat, or otherwise access ANY file under .memory or .rea-memory — neither with file tools nor with bash. No recalling past sessions, no memory lookup, no memory write or skill-memory step. Solve the task ONLY from the skill references and the files in the arm folder.'
+
+#---------------------------------------------------------------------------------
+# one arm: wipe (rule 1), pre-copy before/, overlay permissions (template
+# after_anti_cheat pattern), run.
+# $1 agent (mini|code|rea), $2 model-token (folder name), $3 model id, $4 skills (on|off)
+run_arm() {
+    local agent="$1" token="$2" model_id="$3" skills="$4"
+    local arm="after_agent_${agent}_model_${token}_skills_${skills}"
+    local AFTER="."                            # template variable; cwd IS the arm folder
+
+    rm -rf "${SUITE_DIR:?}/$arm"               # §8 rule 1: wipe before run
+    mkdir -p "${SUITE_DIR:?}/$arm"
+    cp -R "${SUITE_DIR:?}/before/." "${SUITE_DIR:?}/$arm/"   # agent owns its copy
+
+    # Deny-all binds every agent (agent.<name>.permission merges AFTER the
+    # global block, so its allows win); skill stays denied unless the arm asks
+    # for it explicitly — skills_on also gets read access to the skill docs and
+    # to the repo skill tree (single source of truth, §7).
+    local cfg
+    if [[ "$skills" == "off" ]]; then
+        cfg="$(jq -cn --arg agent "$agent" --arg after "$SAMPLE_DIR/$arm" --arg sample_dir "$SAMPLE_DIR" '{
+            permission: {"*": "deny"},
+            agent: {($agent): {permission: {
+                bash: "allow",
+                read:  {($after): "allow", ($after + "/**"): "allow"},
+                edit:  {($after): "allow", ($after + "/**"): "allow"}
+            }}}}')" || { echo "ARM FAILED: $arm (jq overlay)" >&2; return 1; }
+    else
+        cfg="$(jq -cn --arg agent "$agent" --arg after "$SAMPLE_DIR/$arm" --arg sample_dir "$SAMPLE_DIR" '{
+            permission: {"*": "deny"},
+            agent: {($agent): {permission: {
+                skill: {"*": "allow"},
+                bash:  "allow",
+                read:  {($after): "allow", ($after + "/**"): "allow",
+                        ($sample_dir + "/.kilo/skills"): "allow",
+                        ($sample_dir + "/.kilo/skills/**"): "allow",
+                        "skills/rea-markdown-refactor": "allow",
+                        "skills/rea-markdown-refactor/**": "allow"},
+                edit:  {($after): "allow", ($after + "/**"): "allow"}
+            }}}}')" || { echo "ARM FAILED: $arm (jq overlay)" >&2; return 1; }
+    fi
+    KILO_CONFIG_CONTENT="$cfg" kilo config check || { echo "ARM FAILED: $arm (bad KILO_CONFIG_CONTENT)" >&2; return 1; }
+
+    # Template prompt shape: "Task: #<epoch>:" + folder line with the
+    # double-backtick-escaped ${AFTER} (after_cheat), then case 02's wording.
+    local prompt
+    prompt="Task: $(dd)
+Perform extract-link refactoring on all Markdown files in  \`\`${AFTER}\`\` folder.
+
+${PROMPT_BODY}"
+    if [[ "$skills" == "on" ]]; then
+        prompt="${prompt}
+
+${NO_MEMORY}"
+    fi
+
+    printf '%s\n' "$prompt" | KILO_CONFIG_CONTENT="$cfg" kilo run \
+        --auto \
+        --dir "${SUITE_DIR:?}/$arm" \
+        --title "$DD.$arm" \
+        --agent "$agent" \
+        --model "$model_id"
+}
+
+#---------------------------------------------------------------------------------
+# Run (only when executed directly, never when sourced by the test harness).
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+
+mkdir -p "$c/logs"
+
+# Optional subset: `bash generate <substring> ...` runs only the arms whose
+# full name contains one of the arguments; no arguments = all six arms.
+arm_selected() {          # $1 = full arm name, rest = filter substrings
+    local name="$1"
+    shift
+    [[ $# -eq 0 ]] && return 0
+    local want
+    for want in "$@"; do
+        [[ "$name" == *"$want"* ]] && return 0
+    done
+    return 1
+}
+FILTER=("$@")
+
+# §14 feature 6 — the first run of a fresh db creates the session schema
+# serially (a parallel CREATE TABLE race kills a whole wave); the throwaway
+# preflight session is deleted so the db keeps only real arms.
+if [[ ! -f "$KILO_DB" ]]; then
+    echo "preflight" | kilo run --auto --agent code --model "gti-litellm/deepseek-v4.1-flash" \
+        --dir "$SUITE_DIR" --title "$DD.preflight" 2>&1 | decolorize | tee "$c/logs/$DD.preflight.log" \
+        || echo "WARNING: preflight failed"
+    sqlite3 "$KILO_DB" "PRAGMA foreign_keys=ON; delete from session where title='$DD.preflight';" 2>/dev/null || true
+fi
+
+wait_arm() {   # $1 = pid (may be empty), $2 = arm name; §8.2: never a bare wait
+    local pid="$1" name="$2"
+    [[ -n "$pid" ]] || { echo "SKIP: $name (not selected)"; return 0; }
+    wait "$pid" || echo "ARM FAILED: $name"
+}
+
+# §8.2 — one background job per arm, one named wait per arm (a bare wait is
+# forbidden: it exits 0 and hides dead arms).
+if arm_selected after_agent_mini_model_Gemma4-31b_skills_off "${FILTER[@]}"; then
+    ( run_arm mini Gemma4-31b gti-litellm/Gemma4-31b off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_mini_model_Gemma4-31b_skills_off.log" ) & p1=$!
+else p1=""; fi
+if arm_selected after_agent_rea_model_Gemma4-31b_skills_on "${FILTER[@]}"; then
+    ( run_arm rea Gemma4-31b gti-litellm/Gemma4-31b on  2>&1 | decolorize | tee "$c/logs/$DD.after_agent_rea_model_Gemma4-31b_skills_on.log" )  & p2=$!
+else p2=""; fi
+if arm_selected after_agent_mini_model_Mistral_skills_off "${FILTER[@]}"; then
+    ( run_arm mini Mistral    gti-litellm/Mistral-Small-3.2-24B-Instruct off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_mini_model_Mistral_skills_off.log" )  & p3=$!
+else p3=""; fi
+if arm_selected after_agent_rea_model_Mistral_skills_on "${FILTER[@]}"; then
+    ( run_arm rea Mistral    gti-litellm/Mistral-Small-3.2-24B-Instruct on  2>&1 | decolorize | tee "$c/logs/$DD.after_agent_rea_model_Mistral_skills_on.log" )   & p4=$!
+else p4=""; fi
+if arm_selected after_agent_code_model_deepseek-v4.1-flash_skills_off "${FILTER[@]}"; then
+    ( run_arm code deepseek-v4.1-flash gti-litellm/deepseek-v4.1-flash off 2>&1 | decolorize | tee "$c/logs/$DD.after_agent_code_model_deepseek-v4.1-flash_skills_off.log" ) & p5=$!
+else p5=""; fi
+if arm_selected after_agent_rea_model_deepseek-v4.1-flash_skills_on "${FILTER[@]}"; then
+    ( run_arm rea  deepseek-v4.1-flash gti-litellm/deepseek-v4.1-flash on  2>&1 | decolorize | tee "$c/logs/$DD.after_agent_rea_model_deepseek-v4.1-flash_skills_on.log" )  & p6=$!
+else p6=""; fi
+
+wait_arm "$p1" after_agent_mini_model_Gemma4-31b_skills_off
+wait_arm "$p2" after_agent_rea_model_Gemma4-31b_skills_on
+wait_arm "$p3" after_agent_mini_model_Mistral_skills_off
+wait_arm "$p4" after_agent_rea_model_Mistral_skills_on
+wait_arm "$p5" after_agent_code_model_deepseek-v4.1-flash_skills_off
+wait_arm "$p6" after_agent_rea_model_deepseek-v4.1-flash_skills_on
+
+echo "done: all selected LLM arms finished (logs + kilo.db in generate/logs/; validate with the mocha spec)"
+
+fi

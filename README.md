@@ -280,7 +280,7 @@ Example from `tree-sitter-markdown-tools`:
 ````markdown
 ## Tool Setup
 
-Before running code-block operations (`find-code-blocks`, `annotate-code-blocks`, `shellcheck-code-blocks`), ensure the markdown grammar toolkit is built. It is git-ignored, so a fresh clone needs this once:
+Before running code-block operations (`code-blocks-find`, `code-blocks-annotate`, `code-blocks-shellcheck`), ensure the markdown grammar toolkit is built. It is git-ignored, so a fresh clone needs this once:
 
 ```bash
 cd scripts/tree-sitter-markdown-tools
@@ -660,14 +660,14 @@ Per-language matrix of available operations (refactorings/codemods), tools, supp
 
 | Language | Refactorings / Mods | Tools | Skills | Metrics (from metrics.md) |
 |----------|--------------------|-------|--------|---------------------------|
-| **Bash** | 9 refactorings + doc + fix: `extract-command`, `extract-function`, `extract-function-pipeline`, `introduce-main-guard`, `format-pipeline`, `format-bash-shfmt`, `format-call-args-multiline`, `inline-command`, `sed-semicolon-delimiter`; `bash-cli-selfdoc`; shellcheck fixes | ast-grep, shellcheck, scc, lizard (no bash support), shfmt | rea-bash-refactor, rea-document-code, rea-fix-findings, ast-grep | SLOC, SLOD, ELOC, Function Count, Shellcheck, CCN, Pipeline Count, Max Pipeline Length, Pipeline Shape, Components/Line, Long Lines (max/mean), Diff churn; doc: SLOC/NLOC/CLOC/ELOC |
+| **Bash** | 9 refactorings + doc + fix: `extract-command`, `extract-function`, `extract-function-pipeline`, `introduce-main-guard`, `format-pipeline`, `format-bash-shfmt`, `format-call-args-multiline`, `inline-command`, `sed-semicolon-delimiter`; `bash-cli-selfdoc`; shellcheck fixes; 1 metrics op: `pipelines-complexity` (pipeline structure) | ast-grep, shellcheck, pipelines-complexity, scc, lizard (no bash support), shfmt | rea-bash-refactor, rea-document-code, rea-fix-findings, rea-code-metrics, ast-grep | SLOC, SLOD, ELOC, Function Count, Shellcheck, CCN, Pipeline Count, Max Pipeline Length, Pipeline Shape, Components/Line, Long Lines (max/mean), Diff churn; doc: SLOC/NLOC/CLOC/ELOC |
 | **JavaScript** | 2 refactorings + doc: `es6-var-let-const`, `drop-byline`; `node-cli-selfdoc` | lebab, eslint (check-syntax), ast-grep | rea-js-refactor, rea-document-code, ast-grep | doc: SLOC/NLOC/CLOC/ELOC |
 | **Python** | — (generic) | lizard (CCN/NLOC), scc, ast-grep | rea-code-metrics, rea-file-refactor, ast-grep | CCN, NLOC (via lizard/scc) |
 | **Groovy** | — | CodeNarc, dojodoc | rea-code-metrics | dojodoc doc-comment metrics, CodeNarc rule findings |
 | **TypeScript** | — (generic) | lizard, scc | rea-code-metrics, rea-file-refactor | CCN, NLOC |
 | **Java** | — (find/analyze only) | java-ck (CK), javadoc-metrics, lizard | rea-code-metrics, ast-grep | CK suite (WMC, CBO, LCOM, DIT…), CCN, NLOC, javadoc metrics |
 | **HTML** | — (generic) | ast-grep | rea-file-refactor, ast-grep | — |
-| **Markdown** | 8 ops: `extract-link`, `inline-link`, `resolve-link`, `inline-document`, `extract-document`, `find-code-blocks`, `annotate-code-blocks`, `shellcheck-code-blocks`; 1 metrics subskill: `markdown-metrics` (links + headings) | ast-grep, markdown-headings, markdown-inline-links, refactor-links-metrics.sh | rea-markdown-refactor, rea-code-metrics, ast-grep | SLOC, Char Count, Avg/Max Line Length, Link/Unique/Duplicate, Relative/Absolute refs, Code Blocks (total/indented/unnamed/named), Headings |
+| **Markdown** | 8 ops: `extract-link`, `inline-link`, `resolve-link`, `inline-document`, `extract-document`, `code-blocks-find`, `code-blocks-annotate`, `code-blocks-shellcheck`; 1 metrics subskill: `markdown-metrics` (links + headings) | ast-grep, markdown-headings, markdown-inline-links, refactor-links-metrics.sh | rea-markdown-refactor, rea-code-metrics, ast-grep | SLOC, Char Count, Avg/Max Line Length, Link/Unique/Duplicate, Relative/Absolute refs, Code Blocks (total/indented/unnamed/named), Headings |
 | **CSS** | — (generic) | ast-grep | rea-file-refactor, ast-grep | — |
 | **XML** | — (generic) | ast-grep | rea-file-refactor, ast-grep | — |
 | **XSD** | — (generic) | ast-grep | rea-file-refactor, ast-grep | — |

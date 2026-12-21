@@ -1,0 +1,7 @@
+id: def-label
+language: markdowntext
+severity: hint
+rule:
+  kind: link_label
+  inside:
+    kind: link_reference_definition
