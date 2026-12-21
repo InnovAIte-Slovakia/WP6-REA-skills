@@ -29,6 +29,7 @@ For example:
 ```text
 Ok which audit operations can you perform, which are highly relevant to my project?
 ```
+The answer will be a complete list of RÉA specific skills and subskills, something similar to [doc/whoami](./doc/whoami/readme.md)
 
 ## RÉA — SKILLs for AI-Assisted Software Maintenance
 
